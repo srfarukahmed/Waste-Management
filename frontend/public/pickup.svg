@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 510">
+<circle cx="332" cy="252" r="237" fill="#d8ebbf"/><circle cx="445" cy="114" r="59" fill="#ffbf60"/>
+<path fill="#aacda7" d="M78 341V211h55v-60h69v92h37V101h57v98h19v-54h70v128h44V176h49v106h63v90Z"/>
+<path fill="#4a9a73" d="M98 399Q-20 290 103 116Q200 290 98 399M525 398Q431 300 532 183Q615 305 525 398"/>
+<g stroke="#133f34" stroke-width="7" fill="none"><path d="M100 405V218m0 75-35-41m465 150V257m0 63 24-30"/></g>
+<ellipse cx="305" cy="414" rx="291" ry="21" fill="#94bf91"/>
+<rect x="127" y="180" width="275" height="190" rx="24" fill="#147555"/><path fill="#0c523f" d="M127 309h275v60H127z"/>
+<path fill="#ffb856" d="M406 232h72l57 84v66H406z"/><path fill="#20453e" d="M425 250h44l39 60h-83z"/><rect x="115" y="359" width="430" height="30" rx="8" fill="#143f35"/>
+<g fill="#c4f477" stroke="#122f2b" stroke-width="24"><circle cx="211" cy="383" r="32"/><circle cx="465" cy="383" r="32"/></g>
+<text x="210" y="295" font-size="110" fill="#e3ffa1" font-family="Arial">♻</text>
+<path fill="#c1ee6c" d="M53 327h92l-10 91H63z"/><rect x="46" y="315" width="106" height="16" rx="6" fill="#174638"/><path d="M147 95q17-17 34 0 18-17 35 0M310 64q14-15 28 0 14-15 28 0" fill="none" stroke="#174638" stroke-width="5"/></svg>
