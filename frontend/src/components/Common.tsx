@@ -107,3 +107,44 @@ export function Upload({
     </label>
   );
 }
+export function Form({
+  children,
+  submit,
+  action,
+}: {
+  children: ReactNode;
+  submit: string;
+  action: (v: Record<string, string>) => Promise<void>;
+}) {
+  const [busy, set] = useState(false),
+    [error, fail] = useState("");
+  return (
+    <form
+      className="panel flowColumn"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (e.currentTarget.querySelector("input[type=file]:disabled")) return;
+        set(true);
+        fail("");
+        try {
+          await action(
+            Object.fromEntries(new FormData(e.currentTarget)) as Record<
+              string,
+              string
+            >,
+          );
+        } catch (e) {
+          fail((e as Error).message);
+        } finally {
+          set(false);
+        }
+      }}
+    >
+      {children}
+      {error && <p role="alert">{error}</p>}
+      <button disabled={busy}>
+        {busy ? <span className="loading loading-spinner" /> : submit}
+      </button>
+    </form>
+  );
+}
