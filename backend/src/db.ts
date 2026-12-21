@@ -75,3 +75,69 @@ await Promise.all([
   records.createIndex({ kind: 1, name: 1, city: 1 }, { unique: true }),
   alerts.createIndex({ recipient: 1, at: -1 }),
 ]);
+export function check(
+  ok: unknown,
+  message = "Invalid operation",
+  status = 400,
+): asserts ok {
+  if (!ok) throw Object.assign(Error(message), { status });
+}
+export const id = z.string().regex(/^[0-9a-f]{24}$/);
+export const str = z.string().trim().min(1).max(500);
+export const phone = z
+  .string()
+  .trim()
+  .regex(/^[+0-9 ()-]{7,20}$/)
+  .refine((x) => x.replace(/\D/g, "").length >= 7);
+export const optional = z.string().trim().max(1000).optional().default("");
+export const localImages =
+  process.env.DEMO_IMAGES === "1" && origin.startsWith("http://localhost:");
+export const photo = z
+  .string()
+  .url()
+  .refine(
+    (x) =>
+      (localImages &&
+        x.startsWith(origin + "/api/demo-images/") &&
+        id.safeParse(x.split("/").pop()).success) ||
+      x.startsWith(
+        "https://res.cloudinary.com/" +
+          process.env.CLOUDINARY_CLOUD_NAME +
+          "/image/upload/",
+      ),
+  );
+export const image = photo.or(z.literal("")).optional().default("");
+export const weight = z
+  .union([z.string().regex(/^\d+(\.\d{1,2})?$/), z.number()])
+  .transform(Number)
+  .pipe(
+    z
+      .number()
+      .min(0)
+      .max(100000)
+      .refine((x) => Math.abs(x * 100 - Math.round(x * 100)) < 1e-7),
+  );
+export const positive = weight.refine((x) => x > 0);
+export const units = (x: number) => Math.round(x * 100);
+export const fee = (items: any[], key: string) =>
+  Math.round(
+    items.reduce((s, i) => s + units(i.price) * units(i[key]), 0) / 100,
+  ) / 100;
+export function person(x: any) {
+  return {
+    id: String(x._id),
+    name: x.name,
+    email: x.email,
+    phone: x.phone,
+    image: x.image,
+    role: x.role,
+    active: x.active !== false,
+  };
+}
+export function entry(x: any) {
+  const { _id, ...rest } = x;
+  return { ...rest, id: String(_id) };
+}
+export function scope(u: any) {
+  return u.role === "admin" ? {} : { [u.role + ".id"]: u.id };
+}
