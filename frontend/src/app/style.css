@@ -280,3 +280,102 @@ form:has(input[type="file"]:disabled) button {
 [role="alert"] {
   color: #a23323;
 }
+.shell {
+  display: grid;
+  grid-template-columns: 235px 1fr;
+  min-height: 100vh;
+}
+.shell main {
+  margin: 0;
+  padding: 3vw 3vw 100px;
+  width: 100%;
+}
+.shell h2,
+aside a,
+.badge {
+  text-transform: capitalize;
+}
+.shell section {
+  width: 100%;
+  margin: 0;
+}
+aside {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 25px 16px;
+}
+aside a {
+  padding: 11px 14px;
+  border-radius: 12px;
+}
+aside .brand {
+  margin-bottom: 28px;
+}
+.shell .cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+.shell .charts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 325px), 1fr));
+}
+.shell article h3 {
+  font-size: 1.55rem;
+}
+table {
+  width: 100%;
+  table-layout: fixed;
+  font-size: 0.91rem;
+  text-align: left;
+  margin: 20px 0;
+}
+th,
+td {
+  padding: 14px 5px;
+  border-bottom: 1px solid #dde7df;
+}
+td a {
+  color: var(--leaf);
+}
+.badge {
+  background: #dff5cb;
+  color: var(--ink);
+  height: auto;
+  white-space: normal;
+}
+.chatbox {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  z-index: 8;
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+}
+.chatbox > button {
+  padding: 16px;
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: 0 6px 22px #153f3430;
+}
+.chatbox section {
+  width: min(370px, 92vw);
+  box-shadow: 0 8px 50px #122d2430;
+}
+.messages {
+  max-height: 45vh;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.messages p {
+  padding: 10px;
+  border-radius: 14px;
+  background: #eff5e8;
+}
+.messages .user {
+  background: var(--ink);
+  color: white;
+  margin-left: 25px;
+}
+.mobile {
+  display: none;
+}
