@@ -141,3 +141,59 @@ export function entry(x: any) {
 export function scope(u: any) {
   return u.role === "admin" ? {} : { [u.role + ".id"]: u.id };
 }
+export async function save(
+  r: InstanceType<typeof Pickup>,
+  status: string,
+  detail = "",
+) {
+  r.status = status as typeof r.status;
+  if (r.history.at(-1)?.status !== status)
+    r.history.push({ status, at: new Date() });
+  await mongoose.connection.transaction(async (session) => {
+    await r.save({ session });
+    const admins = await users.find({ role: "admin" }, { session }).toArray();
+    const recipients = [
+      ...admins.map((x) => String(x._id)),
+      r.customer.id,
+      r.operator?.id,
+    ].filter(Boolean);
+    await alerts.insertMany(
+      recipients.map((recipient) => ({
+        recipient,
+        id: r.id,
+        text: [r.number, detail === "Sorting updated" ? "" : status, detail]
+          .filter(Boolean)
+          .join(" "),
+        at: new Date(),
+      })),
+      { session },
+    );
+  });
+}
+export function errors(
+  err: any,
+  _req: Request,
+  res: Response,
+  _next: NextFunction,
+) {
+  if (err instanceof z.ZodError)
+    return res.status(400).json({
+      message:
+        "Invalid " +
+        (err.issues[0].path.join(".") || "input") +
+        " · " +
+        err.issues[0].message,
+    });
+  if (err.code === 11000 || err.name === "VersionError")
+    return res
+      .status(409)
+      .json({ message: "Duplicate or updated record. Refresh and retry." });
+  if (err.code === "LIMIT_FILE_SIZE")
+    return res.status(413).json({ message: "File exceeds 5 MB" });
+  const code = Number(err.status) || 500;
+  if (code >= 500) console.error(err.name, err.code || "service error");
+  res.status(code >= 400 && code < 600 ? code : 500).json({
+    message:
+      code < 500 ? err.message : "Service unavailable. Please try again.",
+  });
+}
