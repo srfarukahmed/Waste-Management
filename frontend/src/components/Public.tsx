@@ -91,3 +91,265 @@ function Login({ register }: { register: boolean }) {
     </main>
   );
 }
+const info: Record<string, string[]> = {
+  "/about": [
+    "About Loopkind",
+    "We connect households and businesses with local pickup crews. Every collection is weighed, priced and tracked through sorting so you can see how much was recovered.",
+  ],
+  "/privacy": [
+    "Privacy policy",
+    "We use your contact details, address and uploaded images to coordinate collections. Our hosting, authentication, payment and image providers process information needed for these services. Chat messages are sent to Google Gemini. Avoid sharing personal details in chat. Contact us to request access or deletion.",
+  ],
+  "/terms": [
+    "Terms and conditions",
+    "Book only accepted materials and provide accurate details. Estimates use your requested weights. Final charges use measured weights and the rates saved at booking. You can cancel before collection begins.",
+  ],
+  "/403": ["Access denied", "Your account cannot open this page."],
+  "/401": ["Unauthorized", "Please log in to continue."],
+  "/server-error": ["500 · Service unavailable", "Try again in a moment."],
+};
+export function Public({
+  path,
+  user,
+  data,
+}: {
+  path: string;
+  user?: Person;
+  data: Data;
+}) {
+  const [open, toggle] = useState(false);
+  const pickup = user
+    ? user.role === "customer"
+      ? "/dashboard/request-pickup"
+      : home(user.role)
+    : "/login?pickup=1";
+  const index = path === "/",
+    services = path === "/services",
+    auth = ["/login", "/register"].includes(path);
+  const [title, copy] = info[path] || [
+    "404 · Page not found",
+    "We couldn’t find that page.",
+  ];
+  return (
+    <>
+      <header>
+        <Brand />
+        <nav className={open ? "expanded" : ""}>{links}</nav>
+        <div className="row">
+          {user ? (
+            <>
+              <a href={home(user.role)}>Dashboard</a>
+              <Profile user={user} />
+            </>
+          ) : (
+            <>
+              <a href="/login">Login</a>
+              <a className="btn" href="/register">
+                Register
+              </a>
+            </>
+          )}
+          <button
+            className="mobile"
+            aria-label="Menu"
+            onClick={() => toggle(!open)}
+          >
+            <Menu />
+          </button>
+        </div>
+      </header>
+      {auth ? (
+        <Login register={path === "/register"} />
+      ) : (
+        <main>
+          {index && (
+            <motion.section
+              initial={{ y: 12 }}
+              animate={{ y: 0 }}
+              className="heroBox"
+            >
+              <div>
+                <small>● &nbsp; Doorstep collection & recycling</small>
+                <h1>
+                  Less waste.
+                  <br />
+                  <em>More life.</em>
+                </h1>
+                <p>
+                  Book a pickup for your home or business, see your costs
+                  upfront and follow every kilo through recycling.
+                </p>
+                <div className="row">
+                  <a className="btn" href={pickup}>
+                    Request Waste Pickup <ArrowUpRight size={18} />
+                  </a>
+                  <a className="btn outline" href="/services">
+                    Explore Services
+                  </a>
+                </div>
+              </div>
+              <img
+                alt="Recycling truck collecting neighborhood waste"
+                src="/pickup.svg"
+              />
+            </motion.section>
+          )}
+          {index || services || path === "/waste-categories" ? (
+            <section>
+              <small>Collection guide</small>
+              <h2>{services ? "Our services" : "Waste categories"}</h2>
+              {services && (
+                <p>
+                  Choose a material for doorstep collection, weighing and
+                  sorting. Combine multiple services in one pickup.
+                </p>
+              )}
+              <div className="cards">
+                {data.categories.map((c) => (
+                  <article key={c.id} id={c.id} className="panel flowColumn">
+                    <img className="cover" src={c.image} alt={c.name} />
+                    <h3>{c.name}</h3>
+                    <p>{c.description}</p>
+                    <b>{money(c.price)} / kg</b>
+                    <details open={!index}>
+                      <summary>Learn more</summary>Accepted items · {c.examples}
+                    </details>
+                    <a className="btn" href={pickup}>
+                      Request Pickup
+                    </a>
+                  </article>
+                ))}
+              </div>
+              {!data.categories.length && <p>No active services listed yet.</p>}
+            </section>
+          ) : (
+            <section>
+              <h2>{title}</h2>
+              <p>{copy}</p>
+              <a className="btn" href={path === "/401" ? "/login" : "/"}>
+                {path === "/401" ? "Login" : "Return home"}
+              </a>
+            </section>
+          )}
+          {index && (
+            <>
+              <section className="mint">
+                <small>Why choose us?</small>
+                <h2>Know where it goes.</h2>
+                <div className="cards">
+                  {[
+                    "Plan around your day|Suggest a time and get a confirmed collection slot.",
+                    "Pay by weight|Your rate stays fixed from booking to checkout.",
+                    "See your impact|Review recyclable and residual weights after sorting.",
+                  ].map((t) => (
+                    <div key={t}>
+                      <h3>{t.split("|")[0]}</h3>
+                      {t.split("|")[1]}
+                    </div>
+                  ))}
+                </div>
+              </section>
+              <section>
+                <h2>How it works</h2>
+                <div className="stepsGrid">
+                  {[ClipboardList, CheckCheck, Truck, Wallet, Recycle].map(
+                    (Icon, i) => (
+                      <article key={i} className="panel">
+                        <Icon />
+                        <h3>
+                          {i + 1}.{" "}
+                          {
+                            [
+                              "Book a pickup",
+                              "Get approval",
+                              "Meet your crew",
+                              "Pay the fee",
+                              "Track sorting & recycling",
+                            ][i]
+                          }
+                        </h3>
+                      </article>
+                    ),
+                  )}
+                </div>
+              </section>
+              <section className="dark">
+                <small>Recycling awareness</small>
+                <h2>Keep it clean and dry.</h2>
+                <p>
+                  Empty containers and separate wet materials from paper to
+                  reduce contamination and keep more resources in circulation.
+                </p>
+              </section>
+              <section>
+                <h2>Where we collect</h2>
+                {data.areas.map((a) => (
+                  <p key={a.id}>
+                    <b>
+                      {a.name}, {a.city}
+                    </b>{" "}
+                    · {a.description}
+                  </p>
+                ))}
+                {!data.areas.length && "Service areas coming soon."}
+              </section>
+              <section>
+                <h2>Common questions</h2>
+                <details>
+                  <summary>Can I cancel?</summary>Yes, until collection begins.
+                  Open My requests and choose Cancel.
+                </details>
+                <details>
+                  <summary>When do I pay?</summary>After weighing, open your
+                  request and select Pay Now.
+                </details>
+              </section>
+            </>
+          )}
+        </main>
+      )}
+      <footer className="dark cards">
+        <div>
+          <Brand />
+          <p>
+            Local pickups and transparent recycling for homes and businesses.
+          </p>
+          © {new Date().getFullYear()} Loopkind
+        </div>
+        <div className="flowColumn">
+          {links}
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms and Conditions</a>
+        </div>
+        <div className="flowColumn">
+          <b>Materials</b>
+          {data.categories.map((c) => (
+            <a key={c.id} href={"/waste-categories#" + c.id}>
+              {c.name}
+            </a>
+          ))}
+        </div>
+        <div className="flowColumn">
+          <a href={"mailto:" + email}>{email}</a>
+          <a href={"tel:" + phone.replace(/[^+0-9]/g, "")}>{phone}</a>
+          <a
+            href={
+              process.env.NEXT_PUBLIC_FACEBOOK_URL ||
+              "https://www.facebook.com/"
+            }
+          >
+            Facebook
+          </a>
+          <a
+            href={
+              process.env.NEXT_PUBLIC_INSTAGRAM_URL ||
+              "https://www.instagram.com/"
+            }
+          >
+            Instagram
+          </a>
+        </div>
+      </footer>
+    </>
+  );
+}
