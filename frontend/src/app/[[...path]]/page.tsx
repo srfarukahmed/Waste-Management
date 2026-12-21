@@ -1,0 +1,96 @@
+"use client";
+import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { api, Data, home, Person } from "../../lib";
+import { Public } from "../../components/Public";
+import { Dashboard } from "../../components/Dashboard";
+import { Chat } from "../../components/Common";
+import Loading from "../loading";
+export default function Page() {
+  const path = usePathname(),
+    [data, set] = useState<Data>(),
+    [user, login] = useState<Person>(),
+    [paymentWarning, warn] = useState(""),
+    [err, fail] = useState("");
+  const locked = /^\/(admin|operator|dashboard)(\/|$)/.test(path);
+  useEffect(() => {
+    (async () => {
+      try {
+        if (location.search.includes("pickup=1"))
+          sessionStorage.setItem("pickup", "1");
+        const session = await fetch("/api/auth/get-session", {
+          cache: "no-store",
+        }).then((r) => (r.ok ? r.json() : null));
+        if (session?.user) {
+          const me: Person = await api("/me");
+          login(me);
+          if (["/login", "/register", "/welcome"].includes(path)) {
+            const pickup = sessionStorage.getItem("pickup");
+            sessionStorage.removeItem("pickup");
+            return location.replace(
+              pickup && me.role === "customer"
+                ? "/dashboard/request-pickup"
+                : home(me.role) + "?welcome",
+            );
+          }
+          if (locked && path.split("/")[1] !== home(me.role).split("/")[1])
+            return location.replace("/403");
+        } else if (locked || path === "/welcome")
+          return location.replace("/login");
+        const result = new URLSearchParams(location.search).get("result");
+        if (result && /^\/dashboard\/requests\/[a-f0-9]{24}$/.test(path))
+          await api(path.slice(10) + "/pay", { result }).catch(() =>
+            warn(
+              "Checkout could not be verified. Check the payment status before retrying.",
+            ),
+          );
+        const response: Data = await api(
+          locked ? "/dashboard" : "/catalog",
+          undefined,
+          locked,
+        );
+        if (
+          response.requests?.some(
+            (x) => path.endsWith("/" + x.id) && x.payment === "PAID",
+          )
+        )
+          warn("");
+        set(response);
+      } catch (e) {
+        fail(String(e));
+      }
+    })();
+  }, [path, locked]);
+  if (err)
+    return (
+      <main>
+        <h2>Unable to load</h2>
+        <p role="alert">{err}</p>
+        <button onClick={() => location.reload()}>Retry</button>
+        <button
+          onClick={async () => {
+            await api("/auth/sign-out", {}, false);
+            location.replace("/login");
+          }}
+        >
+          Sign out
+        </button>
+      </main>
+    );
+  if (!data) return <Loading />;
+  return (
+    <>
+      {locked && user ? (
+        <Dashboard path={path} data={data} user={user} />
+      ) : (
+        <Public path={path} data={data} user={user} />
+      )}
+      {paymentWarning && (
+        <p role="alert" className="panel fixed bottom-4 left-4">
+          {paymentWarning}
+        </p>
+      )}
+      <Chat />
+    </>
+  );
+}
