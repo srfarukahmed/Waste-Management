@@ -317,3 +317,135 @@ export function Detail({
     </div>
   );
 }
+export function List({
+  rows,
+  root,
+  payments = false,
+}: {
+  rows: Ticket[];
+  root: string;
+  payments?: boolean;
+}) {
+  const [q, search] = useState(""),
+    [s, status] = useState(""),
+    [p, pay] = useState(""),
+    [asc, sort] = useState(false),
+    [page, go] = useState(0);
+  const items = rows
+    .filter(
+      (x) =>
+        (!s || x.status === s) &&
+        (payments || !p || x.payment === p) &&
+        [
+          x.number,
+          ...(payments ? x.transactions.map((t) => t.id) : []),
+          x.customer.name,
+          x.address,
+          x.area.name,
+          ...x.items.map((i) => i.name),
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(q.toLowerCase()),
+    )
+    .sort((a, b) => (asc ? 1 : -1) * a.createdAt.localeCompare(b.createdAt));
+  const list = items
+    .flatMap((x) =>
+      (payments
+        ? x.transactions.filter((t) => !p || t.status === p)
+        : [undefined]
+      ).map((t) => ({ x, t })),
+    )
+    .sort(
+      (a, b) =>
+        (asc ? 1 : -1) *
+        (a.t?.at ?? a.x.createdAt).localeCompare(b.t?.at ?? b.x.createdAt),
+    )
+    .map(({ x, t }) => (
+      <tr key={x.id + t?.id}>
+        <td>
+          <a href={root + "/requests/" + x.id}>
+            {x.number}
+            <br />
+            {t ? "View request →" : "View details →"}
+          </a>
+        </td>
+        <td>
+          {t ? (
+            <details open>
+              <summary>View details · {t.id}</summary>
+              {t.method} · {new Date(t.at).toLocaleString()} · {money(t.amount)}{" "}
+              · {t.status}
+            </details>
+          ) : (
+            <>
+              {x.customer.name}
+              <br />
+              {x.address}, {x.area.name} · {x.date}
+              <br />
+              {x.items
+                .map((i) => i.name + " " + i.estimated + " kg")
+                .join(", ")}
+            </>
+          )}
+        </td>
+        <td>
+          <span className="badge">{label(x.status)}</span>{" "}
+          {t?.status || x.payment}
+        </td>
+      </tr>
+    ));
+  return (
+    <section className="panel">
+      <div className="row" onChange={() => go(0)}>
+        <input
+          placeholder="Search requests"
+          value={q}
+          onChange={(e) => search(e.target.value)}
+        />
+        {["status", "payment"].map((k, i) => (
+          <select
+            key={k}
+            aria-label={k}
+            onChange={(e) => (i ? pay : status)(e.target.value)}
+          >
+            <option value="">All {k}</option>
+            {Array.from(
+              new Set(
+                i && payments
+                  ? rows.flatMap((x) => x.transactions.map((t) => t.status))
+                  : rows.map((x) => (i ? x.payment : x.status)),
+              ),
+            ).map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+        ))}
+        <button onClick={() => sort(!asc)}>{asc ? "Oldest" : "Newest"}</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Request</th>
+            <th>{payments ? "Transaction" : "Pickup"}</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>{list.slice(page * 6, page * 6 + 6)}</tbody>
+      </table>
+      {!list.length && <p>No records found.</p>}
+      <div className="row">
+        <button disabled={!page} onClick={() => go(page - 1)}>
+          Previous
+        </button>
+        {page + 1}
+        <button
+          disabled={list.length <= (page + 1) * 6}
+          onClick={() => go(page + 1)}
+        >
+          Next
+        </button>
+      </div>
+    </section>
+  );
+}
