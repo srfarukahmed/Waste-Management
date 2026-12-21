@@ -152,3 +152,50 @@ async function active(kind: string, key: string) {
   check(record, "Selection no longer available");
   return entry(record);
 }
+function schedule(v: any) {
+  const date = z.iso.date().parse(v.date);
+  check(date >= new Date().toISOString().slice(0, 10), "Choose today or later");
+  return {
+    date,
+    slot: z.enum(["08:00–11:00", "11:00–14:00", "14:00–17:00"]).parse(v.slot),
+  };
+}
+app.post("/api/requests", only("customer"), async (req, res) => {
+  const v = req.body;
+  const selected = z
+    .array(
+      z.object({
+        id,
+        estimated: positive,
+        price: positive,
+        note: optional,
+        photo: image,
+      }),
+    )
+    .min(1)
+    .max(50)
+    .parse(v.items);
+  check(
+    new Set(selected.map((i) => i.id)).size === selected.length,
+    "Duplicate material",
+  );
+  const items = await Promise.all(
+    selected.map(async (i) => {
+      const cat = await active("categories", i.id);
+      check(cat.price === i.price, "Price changed. Refresh your quote.");
+      return { ...i, ...cat, processing: "PENDING" };
+    }),
+  );
+  const r = new Pickup({
+    number: "LK-" + new ObjectId().toHexString().toUpperCase(),
+    customer: res.locals.user,
+    area: await active("areas", v.area),
+    address: str.parse(v.address),
+    instructions: optional.parse(v.instructions),
+    ...schedule(v),
+    items,
+    estimated: fee(items, "estimated"),
+  });
+  await save(r, "REQUESTED");
+  res.status(201).json({ id: r.id });
+});
