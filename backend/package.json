@@ -1,0 +1,40 @@
+{
+  "name": "loopkind-services",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/start.ts",
+    "start": "node dist/start.js",
+    "setup": "tsx src/setup.ts",
+    "test": "tsx --test test/*.test.ts",
+    "demo": "tsx test/demo.ts"
+  },
+  "dependencies": {
+    "@better-auth/mongo-adapter": "^1.7.31",
+    "better-auth": "^1.7.31",
+    "cloudinary": "^2.12.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "file-type": "^22.4.0",
+    "helmet": "^9.0.0",
+    "jose": "^6.3.1",
+    "mongodb": "~7.9.0",
+    "mongoose": "^9.13.6",
+    "multer": "^2.5.0",
+    "sharp": "^0.35.6",
+    "stripe": "^23.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^22.20.8",
+    "mongodb-memory-server-core": "^12.1.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}
