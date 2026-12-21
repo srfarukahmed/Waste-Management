@@ -1,0 +1,422 @@
+import Stripe from "stripe";
+import sharp from "sharp";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { MongoMemoryReplSet } from "mongodb-memory-server-core";
+import mongoose from "mongoose";
+import { randomBytes } from "node:crypto";
+import { gateway } from "../src/gateway.js";
+test("Three roles, protected ownership, pricing, payment replay and recycling", async (t) => {
+  const mongo = await MongoMemoryReplSet.create({
+    binary: { version: "8.0.12" },
+    replSet: { count: 1 },
+  });
+  t.after(async () => {
+    await mongoose.disconnect();
+    await mongo.stop();
+  });
+  const app = "http://localhost:" + (process.env.TEST_WEB_PORT || 3000);
+  Object.assign(process.env, {
+    APP_URL: app,
+    DEMO_IMAGES: "1",
+    CLOUDINARY_API_SECRET: "",
+    STRIPE_WEBHOOK_SECRET: "whsec_fixture",
+    MONGODB_URI: mongo.getUri("test"),
+    BETTER_AUTH_SECRET: randomBytes(40).toString("hex"),
+    CLOUDINARY_CLOUD_NAME: "test",
+  });
+  const { identity, provision } = await import("../src/auth.js");
+  const { operations } = await import("../src/operations.js");
+  const { createBilling } = await import("../src/billing.js");
+  const fixture = new Stripe("sk_test_fixture");
+  let session: any,
+    attempts = 0;
+  const keys = new Set<string>();
+  t.mock.method(
+    fixture.checkout.sessions,
+    "create",
+    async (params: any, opts: any) => {
+      assert.equal(params.line_items[0].price_data.unit_amount, 1000);
+      assert.equal(params.line_items[0].price_data.currency, "usd");
+      assert.ok(!keys.has(opts.idempotencyKey));
+      keys.add(opts.idempotencyKey);
+      session = {
+        id: "cs_" + ++attempts,
+        metadata: params.metadata,
+        mode: "payment",
+        amount_total: 1000,
+        currency: "usd",
+        status: "open",
+        payment_status: "unpaid",
+        url: "https://checkout.example/" + attempts,
+      };
+      return session;
+    },
+  );
+  t.mock.method(fixture.checkout.sessions, "retrieve", async (key: string) => {
+    assert.equal(key, session.id);
+    return session;
+  });
+  t.mock.method(fixture.checkout.sessions, "expire", async (key: string) => {
+    assert.equal(key, session.id);
+    session.status = "expired";
+    return session;
+  });
+  const billing = createBilling(() => fixture);
+  const { integrations, storePreviewImage } =
+    await import("../src/integrations.js");
+  const { Pickup } = await import("../src/db.js");
+  function listen(service: any, port = 0) {
+    const s = service.listen(port);
+    t.after(() => s.close());
+    return "http://127.0.0.1:" + s.address().port;
+  }
+  const url = listen(
+    gateway({
+      identity: [listen(identity)],
+      operations: [listen(operations), listen(operations)],
+      billing: [listen(billing)],
+      integrations: [listen(integrations)],
+    }),
+    process.env.UI_TEST ? Number(process.env.TEST_API_PORT || 4000) : 0,
+  );
+  const password = "Local-test-only-1234";
+  const account = (name: string) => ({
+    name,
+    email: name + "@example.com",
+    phone: "1234567890",
+    password,
+  });
+  const request = async (
+    path: string,
+    body?: any,
+    token = "",
+    cookie = "",
+    expected = 200,
+  ) => {
+    const res = await fetch(url + "/api/" + path, {
+      method: body ? "POST" : "GET",
+      headers: {
+        origin: app,
+        "content-type": "application/json",
+        authorization: "Bearer " + token,
+        cookie,
+      },
+      body: JSON.stringify(body),
+    });
+    const text = await res.text();
+    assert.equal(
+      res.status,
+      expected,
+      path + " " + res.status + " " + text.slice(0, 150),
+    );
+    return {
+      data: text.startsWith("{") ? JSON.parse(text) : text,
+      cookie: res.headers
+        .getSetCookie()
+        .map((c) => c.split(";")[0])
+        .join("; "),
+    };
+  };
+  async function login(name: string, register = false) {
+    const body = account(name);
+    const auth = await request(
+      register ? "register" : "auth/sign-in/email",
+      register ? { ...body, role: "admin" } : { email: body.email, password },
+    );
+    const { token } = (await request("auth/token", undefined, "", auth.cookie))
+      .data;
+    return async (path: string, v?: any, status = 200) =>
+      (await request(path, v, token, "", status)).data;
+  }
+  async function webhook(status: number, valid = true) {
+    const payload = JSON.stringify({
+      id: "evt_1",
+      type: "checkout.session.completed",
+      data: { object: { id: session.id } },
+    });
+    const signature = fixture.webhooks.generateTestHeaderString({
+      payload,
+      secret: valid ? "whsec_fixture" : "wrong",
+    });
+    const result = await fetch(url + "/api/stripe/webhook", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature": signature,
+      },
+      body: payload,
+    });
+    assert.equal(result.status, status);
+  }
+  await provision(account("admin"), "admin");
+  const admin = await login("admin"),
+    customer = await login("customer", true),
+    other = await login("other", true);
+  assert.equal((await customer("me")).role, "customer");
+  await request("dashboard", undefined, "", "", 401);
+  await customer("manage/operators", account("hacker"), 403);
+  const create = async (kind: string, v: any) =>
+    admin("manage/" + kind, { active: "true", description: "Test", ...v });
+  await create("operators", account("crew"));
+  await create("operators", account("second"));
+  const crew = await login("crew"),
+    second = await login("second");
+  await create("areas", { name: "North", city: "Testville" });
+  await create("centers", { name: "Mill", city: "Testville" });
+  for (const name of ["Paper", "Metal"])
+    await create("categories", {
+      name,
+      image: await storePreviewImage(
+        await sharp({
+          create: { width: 60, height: 60, channels: 3, background: "green" },
+        })
+          .webp()
+          .toBuffer(),
+      ),
+      examples: "Test",
+      price: 2,
+    });
+  const data = await admin("dashboard");
+  const [a, b] = data.categories,
+    operator = (await crew("me")).id;
+  const date = "2099-08-08",
+    slot = "08:00–11:00";
+  const booking = {
+    date,
+    slot,
+    address: "1 Test St",
+    area: data.areas[0].id,
+    items: [a, b].map((x) => ({ id: x.id, estimated: 2, price: 2 })),
+  };
+  await customer(
+    "requests",
+    { ...booking, items: [{ ...booking.items[0], price: 0.1 }] },
+    400,
+  );
+  await customer(
+    "requests",
+    { ...booking, items: [booking.items[0], booking.items[0]] },
+    400,
+  );
+  await create("areas", { ...data.areas[0], active: "false" });
+  await customer("requests", booking, 400);
+  await create("areas", { ...data.areas[0], active: "true" });
+  const { id } = await customer("requests", booking, 201);
+  const path = "requests/" + id + "/";
+  await other(path + "cancel", {}, 404);
+  await customer(path + "assign", { operator }, 400);
+  await admin(path + "assign", { operator });
+  await second(path + "schedule", { date, slot }, 404);
+  await crew(path + "schedule", { date, slot });
+  await create("categories", { ...a, active: "true", price: 9 });
+  await crew(path + "collect", { [a.id]: -1, [b.id]: 2 }, 400);
+  await crew(path + "collect", { [a.id]: 3, [b.id]: 2, final: 1 });
+  await customer(path + "cancel", {}, 400);
+  await crew(path + "confirm", {});
+  const r = await Pickup.findById(id);
+  assert.equal(r!.final, 10);
+  await crew(path + "complete", {}, 400);
+  await other(path + "pay", {}, 400);
+  await crew(path + "pay", {}, 403);
+  await customer(path + "pay", { amount: 1 });
+  await customer(path + "pay", { result: "returned" });
+  assert.equal((await Pickup.findById(id))!.payment, "PENDING");
+  await customer(path + "pay", { result: "cancelled" });
+  assert.equal((await Pickup.findById(id))!.payment, "FAILED");
+  await customer(path + "pay", {});
+  await customer(path + "pay", {});
+  assert.equal(attempts, 2);
+  Object.assign(session, {
+    payment_intent: "pi_test",
+    status: "complete",
+    payment_status: "paid",
+    amount_total: 99,
+  });
+  await webhook(400, false);
+  await webhook(400);
+  session.amount_total = 1000;
+  await webhook(200);
+  await webhook(200);
+  await customer(path + "pay", {}, 400);
+  await crew(path + "process", { item: a.id, recycled: 2, residual: 2 }, 400);
+  await crew(path + "process", {
+    item: a.id,
+    recycled: 2,
+    residual: 1,
+    center: data.centers[0].id,
+  });
+  await crew(path + "complete", {}, 400);
+  await crew(path + "process", { item: b.id, recycled: 2, residual: 0 });
+  await crew(path + "complete", {});
+  const end = await customer("dashboard");
+  assert.deepEqual(
+    end.requests[0].history.map((h: any) => h.status),
+    [
+      "REQUESTED",
+      "APPROVED",
+      "SCHEDULED",
+      "COLLECTED",
+      "AWAITING_PAYMENT",
+      "PAID",
+      "COMPLETED",
+    ],
+  );
+  assert.equal(end.requests[0].status, "COMPLETED");
+  assert.equal(end.requests[0].transactions.length, 2);
+  assert.equal(end.stats["Total paid"], 10);
+  assert.equal((await admin("dashboard")).stats["Recycled (kg)"], 4);
+  assert.equal((await other("dashboard")).requests.length, 0);
+  assert.ok(end.alerts.length >= 7);
+  const another = await customer(
+    "requests",
+    { ...booking, items: [booking.items[1]] },
+    201,
+  );
+  await customer("requests/" + another.id + "/cancel", {});
+  const rejected = await customer(
+    "requests",
+    { ...booking, items: [booking.items[1]] },
+    201,
+  );
+  const review = "requests/" + rejected.id + "/";
+  await admin(review + "assign", { operator });
+  await admin(review + "assign", { operator: (await second("me")).id });
+  await crew(review + "schedule", { date, slot }, 404);
+  await admin(review + "reject", { reason: "" }, 400);
+  await admin(review + "reject", { reason: "Invalid pickup address" });
+  assert.equal((await customer("dashboard")).requests[0].status, "REJECTED");
+  await customer("profile", {
+    name: "Updated customer",
+    phone: "1234567890",
+    role: "admin",
+  });
+  assert.equal((await customer("me")).role, "customer");
+  await request("auth/sign-up/email", account("rogue"), "", "", 404);
+  await request("dashboard", undefined, "invalid", "", 401);
+  await admin("manage/categories/remove", { id: a.id });
+  assert.equal((await request("catalog")).data.categories.length, 1);
+  await admin("manage/operators/remove", { id: operator });
+  await crew("dashboard", undefined, 401);
+  const auth = await request("auth/sign-in/email", {
+    email: "other@example.com",
+    password,
+  });
+  const { token } = (await request("auth/token", undefined, "", auth.cookie))
+    .data;
+  const jpg = await sharp({
+    create: { width: 16, height: 16, channels: 3, background: "green" },
+  })
+    .jpeg()
+    .toBuffer();
+  for (const [bytes, status] of [
+    [Buffer.from("invalid"), 400],
+    [Buffer.alloc(5000001), 413],
+    [jpg, 200],
+  ] as const) {
+    const form = new FormData();
+    form.append(
+      "image",
+      new Blob([new Uint8Array(bytes)], { type: "image/jpeg" }),
+      "test.jpg",
+    );
+    const reply = await fetch(url + "/api/upload", {
+      method: "POST",
+      body: form,
+      headers: { authorization: "Bearer " + token },
+    });
+    assert.equal(reply.status, status);
+    if (status === 200) {
+      const { url: photo } = (await reply.json()) as any;
+      const saved = await fetch(url + new URL(photo).pathname);
+      assert.equal(saved.headers.get("content-type"), "image/webp");
+      assert.equal(
+        (await sharp(Buffer.from(await saved.arrayBuffer())).metadata()).width,
+        16,
+      );
+      await other("profile", {
+        name: "Other",
+        phone: "1234567890",
+        image: photo,
+      });
+      assert.equal((await other("me")).image, photo);
+      await create("categories", { ...b, active: "true", image: photo });
+    }
+  }
+  await request("auth/sign-out", {}, "", auth.cookie);
+  await request("dashboard", undefined, token, "", 401);
+  const report = (await admin("dashboard")).charts;
+  assert.deepEqual(
+    report["Sorted waste (kg)"].map((x: any) => x.value),
+    [4, 1],
+  );
+  assert.equal(report["Monthly revenue ($)"][0].value, 10);
+  assert.equal(
+    report["Center recovery (kg)"].find((x: any) => x.name === "Mill").value,
+    2,
+  );
+  assert.equal(report["Collections by area"][0].value, 1);
+  assert.equal(report["Monthly collection (kg)"][0].value, 5);
+  assert.equal(report["Weight by category (kg)"].length, 2);
+  await create("areas", { name: "Temporary", city: "New City" });
+  const unused = (await admin("dashboard")).areas.find(
+    (x: any) => x.name === "Temporary",
+  );
+  await admin("manage/areas/remove", { id: unused.id });
+  assert.ok(
+    !(await admin("dashboard")).areas.some((x: any) => x.id === unused.id),
+  );
+  await create("operators", account("unused"));
+  const op = (await admin("dashboard")).operators.find(
+    (x: any) => x.name === "unused",
+  );
+  await admin("manage/operators/remove", { id: op.id });
+  assert.ok(
+    !(await admin("dashboard")).operators.some((x: any) => x.id === op.id),
+  );
+  Object.assign(process.env, {
+    GEMINI_MODEL: "test-model",
+    GEMINI_API_KEY: "test-fixture",
+  });
+  const realFetch = globalThis.fetch;
+  const stub = t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: any, options: any) => {
+      if (!String(url).startsWith("https://generativelanguage.googleapis.com/"))
+        return realFetch(url, options);
+      const payload = JSON.parse(options.body);
+      const prompt = payload.system_instruction.parts[0].text;
+      assert.ok(prompt.includes(b.name));
+      assert.ok(!prompt.includes('"name":"' + a.name + '"'));
+      assert.ok(!prompt.includes(r!.number));
+      return payload.contents[0].parts[0].text === "fail"
+        ? Response.json({ error: "busy" }, { status: 429 })
+        : Response.json({
+            candidates: [{ content: { parts: [{ text: "Keep paper dry." }] } }],
+          });
+    },
+  );
+  await request("assistant", { messages: [] }, "", "", 400);
+  await request(
+    "assistant",
+    { messages: [{ role: "user", text: "fail" }] },
+    "",
+    "",
+    503,
+  );
+  assert.equal(
+    (
+      await request("assistant", {
+        messages: [
+          { role: "user", text: "Recycling?" },
+          { role: "model", text: "Which material?" },
+          { role: "user", text: "Paper" },
+        ],
+      })
+    ).data.text,
+    "Keep paper dry.",
+  );
+  if (!process.env.UI_TEST) stub.mock.restore();
+  if (process.env.UI_TEST) await (await import("./ui.js")).run();
+});

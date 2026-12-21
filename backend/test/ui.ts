@@ -1,0 +1,175 @@
+import { chromium } from "playwright";
+import { createRequire } from "node:module";
+import { createServer } from "node:http";
+import assert from "node:assert/strict";
+export async function run() {
+  const port = Number(process.env.TEST_WEB_PORT || 3000);
+  const next = createRequire(import.meta.url)(
+    "../../frontend/node_modules/next",
+  );
+  const app = next({
+    dev: false,
+    dir: "../frontend",
+    hostname: "localhost",
+    port,
+  });
+  await app.prepare();
+  const server = createServer(app.getRequestHandler()).listen(port);
+  const browser = await chromium.launch({ channel: "msedge", headless: true });
+  try {
+    const page = await browser.newPage();
+    page.on("response", (r) => {
+      if (r.status() >= 400) console.log(r.status(), r.url());
+    });
+    page.on("pageerror", (e) => console.error(e.message));
+    page.setDefaultTimeout(8000);
+    const go = async (path: string) => {
+      await page.goto("http://localhost:" + port + path);
+      await page.waitForSelector("h2");
+      if (await page.getByText("Unable to load").count())
+        throw Error(await page.locator("body").innerText());
+    };
+    const fits = async () => {
+      await page
+        .waitForFunction(
+          () => document.documentElement.scrollWidth <= innerWidth,
+          undefined,
+          { timeout: 2000 },
+        )
+        .catch(async () => {
+          console.log(
+            page.url(),
+            await page.evaluate(() =>
+              Array.from(document.querySelectorAll("*"))
+                .filter(
+                  (el) => el.getBoundingClientRect().right > innerWidth + 1,
+                )
+                .slice(0, 8)
+                .map((el) => el.outerHTML.slice(0, 80)),
+            ),
+          );
+          assert.fail("Layout overflow");
+        });
+    };
+    await go("/");
+    await page
+      .locator("img.cover")
+      .first()
+      .evaluate((img: HTMLImageElement) => img.decode());
+    await page.screenshot({ path: "../home.png" });
+    for (const width of [390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 850 });
+      await fits();
+    }
+    for (const route of [
+      "/about",
+      "/services",
+      "/waste-categories",
+      "/privacy",
+      "/terms",
+      "/register",
+      "/missing",
+      "/404",
+      "/401",
+      "/403",
+      "/500",
+    ]) {
+      await go(route);
+      const heading = (
+        {
+          "/missing": "404 · Page not found",
+          "/404": "404 · Page not found",
+          "/500": "500 · Service unavailable",
+          "/403": "Access denied",
+          "/401": "Unauthorized",
+        } as Record<string, string>
+      )[route];
+      if (heading)
+        await page
+          .getByRole("heading", { name: heading, exact: true })
+          .waitFor();
+      for (const width of [390, 768, 1280]) {
+        await page.setViewportSize({ width, height: 850 });
+        await fits();
+      }
+    }
+    await go("/");
+    await page
+      .getByRole("button", { name: "Toggle recycling assistant" })
+      .click();
+    await page.fill('input[name="text"]', "Paper");
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await page.getByText("Keep paper dry.").waitFor();
+    await go("/register");
+    await page.fill("input[name=name]", "New resident");
+    await page.fill("input[name=phone]", "1234567890");
+    await page.fill("input[name=email]", "new@example.com");
+    await page.fill("input[name=password]", "Local-test-only-1234");
+    await page.locator("form button").click();
+    await page.waitForURL("**/dashboard?welcome");
+    await page.waitForSelector("table");
+    await page.locator(".spread summary").click();
+    await page.getByRole("button", { name: "Logout" }).click();
+    await page.waitForURL("http://localhost:" + port + "/");
+    await go("/dashboard");
+    await page.fill("input[name=email]", "customer@example.com");
+    await page.fill("input[name=password]", "Local-test-only-1234");
+    await page.locator("form button").click();
+    await page.waitForURL("**/dashboard?welcome");
+    await page.waitForSelector("table");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await fits();
+    await page.screenshot({ path: "../dashboard.png" });
+    for (const route of ["requests", "profile", "notifications"]) {
+      await go("/dashboard/" + route);
+      await fits();
+    }
+    await go("/dashboard/payments");
+    await page.selectOption('select[aria-label="payment"]', "FAILED");
+    await page.getByText("View details · cs_1").waitFor();
+    assert.equal(await page.getByText("View details · pi_test").count(), 0);
+    await page.selectOption('select[aria-label="payment"]', "PAID");
+    await page.getByText("View details · pi_test").waitFor();
+    await go("/dashboard/request-pickup");
+    await page.check("input[type=checkbox]");
+    await page.fill("input[type=number]", "2");
+    await page.fill("input[name=address]", "Test street");
+    await page.selectOption("select[name=area]", { index: 1 });
+    await page.fill("input[type=date]", "2099-12-31");
+    await page.selectOption("select[name=slot]", { index: 1 });
+    await page.getByText("Review request", { exact: true }).click();
+    await page.getByText("Submit request", { exact: true }).click();
+    await page.getByText("Pickup requested successfully.").waitFor();
+    await fits();
+    await go("/admin/dashboard");
+    await page.waitForURL("**/403");
+    for (const [name, role] of [
+      ["admin", "admin"],
+      ["second", "operator"],
+    ]) {
+      await page.context().clearCookies();
+      await go("/login");
+      await page.fill("input[name=email]", name + "@example.com");
+      await page.fill("input[name=password]", "Local-test-only-1234");
+      await page.locator("form button").click();
+      await page.waitForURL("**/" + role + "/dashboard?welcome");
+      await page.waitForSelector("table");
+      await fits();
+      await go("/" + role + "/dashboard/profile");
+      await fits();
+      await go("/" + role + "/dashboard/notifications");
+      await fits();
+      for (const route of role === "admin"
+        ? ["categories", "areas", "centers", "operators", "requests"]
+        : ["requests", "recycling"]) {
+        await go("/" + role + "/" + route);
+        await fits();
+      }
+    }
+  } finally {
+    await browser.close();
+    server.closeAllConnections();
+    server.close();
+    await app.close();
+  }
+}
