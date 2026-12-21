@@ -1,0 +1,126 @@
+import Stripe from "stripe";
+import express from "express";
+import { protect, only } from "./auth.js";
+import { Pickup, env, check, errors, origin, units, id, save } from "./db.js";
+
+export function createBilling(
+  stripe = () => new Stripe(env("STRIPE_SECRET_KEY")),
+) {
+  const billing = express();
+
+  async function reconcile(s: Stripe.Checkout.Session) {
+    const r = await Pickup.findOne({ checkout: s.id });
+    if (!r || r.status !== "AWAITING_PAYMENT") return;
+    check(
+      s.metadata?.request === r.id &&
+        s.metadata?.customer === r.customer.id &&
+        s.currency === "usd" &&
+        s.amount_total === units(r.final!) &&
+        s.mode === "payment",
+      "Checkout mismatch",
+    );
+    if (s.status === "complete" && s.payment_status === "paid") {
+      check(typeof s.payment_intent === "string");
+      r.payment = "PAID";
+      r.paidAt = new Date();
+      r.transactions.push({
+        id: s.payment_intent,
+        amount: r.final,
+        at: r.paidAt,
+        status: "PAID",
+        method: "Stripe card",
+      });
+      await save(r, "PAID");
+    } else if (s.status === "expired") {
+      r.payment = "FAILED";
+      r.transactions.push({
+        id: s.id,
+        amount: r.final,
+        at: new Date(),
+        status: "FAILED",
+        method: "Stripe card",
+      });
+      r.checkout = undefined;
+      r.attempt++;
+      await r.save();
+    }
+  }
+  billing.post(
+    "/api/stripe/webhook",
+    express.raw({ type: "application/json" }),
+    async (req, res) => {
+      const client = stripe();
+      let event: Stripe.Event;
+      try {
+        event = client.webhooks.constructEvent(
+          req.body,
+          req.get("stripe-signature") || "",
+          env("STRIPE_WEBHOOK_SECRET"),
+        );
+      } catch {
+        return res.sendStatus(400);
+      }
+      if (
+        event.type === "checkout.session.completed" ||
+        event.type === "checkout.session.expired"
+      ) {
+        const session = await client.checkout.sessions.retrieve(
+          event.data.object.id,
+        );
+        await reconcile(session);
+      }
+      res.json({ received: true });
+    },
+  );
+  billing.post(
+    "/api/requests/:id/pay",
+    protect,
+    only("customer"),
+    express.json(),
+    async (req, res) => {
+      const r = await Pickup.findOne({
+        _id: id.parse(req.params.id),
+        "customer.id": res.locals.user.id,
+        status: "AWAITING_PAYMENT",
+      });
+      check(r && r.final && r.payment !== "PAID", "Payment unavailable");
+      const client = stripe(),
+        back = origin + "/dashboard/requests/" + r.id;
+      if (r.checkout) {
+        let s = await client.checkout.sessions.retrieve(r.checkout);
+        if (req.body.result === "cancelled" && s.status === "open")
+          s = await client.checkout.sessions.expire(s.id);
+        await reconcile(s);
+        return res.json({ url: s.status === "open" ? s.url : back });
+      }
+      if (req.body.result) return res.json({ url: back });
+      const s = await client.checkout.sessions.create(
+        {
+          mode: "payment",
+          allowed_payment_method_types: ["card"],
+          metadata: { request: r.id, customer: r.customer.id },
+          line_items: [
+            {
+              quantity: 1,
+              price_data: {
+                unit_amount: units(r.final),
+                currency: "usd",
+                product_data: { name: "Collection " + r.number },
+              },
+            },
+          ],
+          success_url: back + "?result=returned",
+          cancel_url: back + "?result=cancelled",
+        },
+        { idempotencyKey: r.id + "-" + r.attempt },
+      );
+      r.payment = "PENDING";
+      r.checkout = s.id;
+      await r.save();
+      res.json({ url: s.url });
+    },
+  );
+  billing.use(errors);
+  return billing;
+}
+export const billing = createBilling();
