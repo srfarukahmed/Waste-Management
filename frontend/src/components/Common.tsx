@@ -148,3 +148,77 @@ export function Form({
     </form>
   );
 }
+export function Chat() {
+  const [open, toggle] = useState(false),
+    [messages, set] = useState<{ role: string; text: string }[]>([]),
+    [busy, wait] = useState(false),
+    [err, fail] = useState("");
+  return (
+    <div className="chatbox">
+      {open && (
+        <section className="panel flowColumn">
+          <h3>Recycling assistant</h3>
+          <div
+            className="messages"
+            ref={(el) => {
+              if (el) el.scrollTop = el.scrollHeight;
+            }}
+          >
+            What would you like to recycle?
+            {messages.map((m, i) => (
+              <p className={m.role} key={i}>
+                {m.text}
+              </p>
+            ))}
+            {busy && <span className="loading loading-dots" />}
+            {err && <p role="alert">{err}</p>}
+          </div>
+          <form
+            className="row"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const f = e.currentTarget;
+              const text = String(new FormData(f).get("text")).trim();
+              if (!text || busy) return;
+              const next = [...messages, { role: "user", text }];
+              set(next);
+              f.reset();
+              wait(true);
+              fail("");
+              try {
+                set([
+                  ...next,
+                  {
+                    role: "model",
+                    text: (
+                      await api(
+                        "/assistant",
+                        { messages: next.slice(-9) },
+                        false,
+                      )
+                    ).text,
+                  },
+                ]);
+              } catch (e) {
+                fail(String(e));
+              } finally {
+                wait(false);
+              }
+            }}
+          >
+            <input name="text" aria-label="Message" maxLength={800} required />
+            <button disabled={busy} aria-label="Send">
+              <Send size={18} />
+            </button>
+          </form>
+        </section>
+      )}
+      <button
+        aria-label="Toggle recycling assistant"
+        onClick={() => toggle(!open)}
+      >
+        {open ? <X /> : <MessageCircle />}
+      </button>
+    </div>
+  );
+}
