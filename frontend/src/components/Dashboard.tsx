@@ -200,3 +200,153 @@ function Manage({
     </>
   );
 }
+export function Dashboard({
+  data,
+  user,
+  path,
+}: {
+  data: Data;
+  user: Person;
+  path: string;
+}) {
+  const role = user.role,
+    root = base(role),
+    dash = home(role),
+    prefix = role === "customer" ? dash : root;
+  const tabs = [
+    dash,
+    prefix + "/requests",
+    ...(role === "customer"
+      ? ["/dashboard/request-pickup", "/dashboard/payments"]
+      : role === "operator"
+        ? ["/operator/recycling"]
+        : [
+            "/admin/categories",
+            "/admin/operators",
+            "/admin/areas",
+            "/admin/centers",
+          ]),
+    dash + "/profile",
+    dash + "/notifications",
+  ];
+  const current = path.split("/").pop()!,
+    ticket =
+      path.startsWith(prefix + "/requests/") &&
+      data.requests.find((x) => x.id === current);
+  return (
+    <div className="shell">
+      <aside>
+        <Brand />
+        {tabs.map((t) => (
+          <a key={t} className={t === path ? "selected" : ""} href={t}>
+            {t.split("/").pop()?.replace("-", " ")}
+          </a>
+        ))}
+        <a href="/">Public site ↗</a>
+      </aside>
+      <main className="flowColumn">
+        <div className="row spread">
+          <small>{role} workspace</small>
+          <a href={dash + "/notifications"}>
+            Notifications ({data.alerts.length})
+          </a>
+          <Profile user={user} />
+        </div>
+        <h2>
+          {ticket
+            ? "Request details"
+            : tabs.includes(path)
+              ? current.replace("-", " ")
+              : "404 · Record unavailable"}
+        </h2>
+        {ticket ? (
+          <Detail r={ticket} data={data} user={user} />
+        ) : !tabs.includes(path) ? (
+          <a href={dash}>Return to dashboard</a>
+        ) : path === dash ? (
+          <>
+            {location.search.includes("welcome") && (
+              <b>Signed in successfully.</b>
+            )}
+            <div className="cards">
+              {Object.entries(data.stats).map(([k, v]) => (
+                <article className="panel" key={k}>
+                  {k}
+                  <h3>{/paid|revenue/i.test(k) ? money(v) : +v.toFixed(2)}</h3>
+                </article>
+              ))}
+            </div>
+            <div className="cards charts">
+              {Object.entries(data.charts).map(([k, v]) => (
+                <article key={k} className="panel">
+                  <h3>{k}</h3>
+                  {v.length ? (
+                    <ResponsiveContainer width="100%" height={240}>
+                      <BarChart data={v}>
+                        <XAxis dataKey="name" fontSize={11} />
+                        <YAxis width={42} />
+                        <Tooltip />
+                        <Bar
+                          dataKey="value"
+                          fill="#168561"
+                          radius={[6, 6, 0, 0]}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <p>No activity yet.</p>
+                  )}
+                </article>
+              ))}
+            </div>
+            <h3>Recent requests</h3>
+            <List rows={data.requests.slice(0, 5)} root={prefix} />
+          </>
+        ) : current === "profile" ? (
+          <Form
+            submit="Update profile"
+            action={async (v) => {
+              await api("/profile", v);
+              location.reload();
+            }}
+          >
+            {user.email}
+            <Field name="name" value={user.name} />
+            <Field name="phone" type="tel" value={user.phone} />
+            <Upload name="image" title="Profile photo" value={user.image} />
+          </Form>
+        ) : current === "notifications" ? (
+          data.alerts.length ? (
+            data.alerts.map((a) => (
+              <a
+                key={a.eventId}
+                className="panel"
+                href={prefix + "/requests/" + a.id}
+              >
+                {a.text} · {new Date(a.at).toLocaleString()}
+              </a>
+            ))
+          ) : (
+            "No notifications yet."
+          )
+        ) : current === "request-pickup" ? (
+          <Booking data={data} />
+        ) : ["requests", "payments", "recycling"].includes(current) ? (
+          <List
+            root={prefix}
+            rows={
+              current === "recycling"
+                ? data.requests.filter((x) =>
+                    ["PAID", "COMPLETED"].includes(x.status),
+                  )
+                : data.requests
+            }
+            payments={current === "payments"}
+          />
+        ) : (
+          <Manage data={data} kind={current as "areas"} />
+        )}
+      </main>
+    </div>
+  );
+}
