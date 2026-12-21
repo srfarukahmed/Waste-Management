@@ -1,0 +1,103 @@
+export type Role = "admin" | "customer" | "operator";
+export interface Person {
+  id: string;
+  role: Role;
+  name: string;
+  phone: string;
+  email: string;
+  image?: string;
+  active: boolean;
+}
+export interface Entry {
+  id: string;
+  name: string;
+  description: string;
+  image: string;
+  price: number;
+  examples: string;
+  city: string;
+  active: boolean;
+  email: string;
+  phone: string;
+}
+export interface Item extends Entry {
+  estimated: number;
+  actual?: number;
+  note: string;
+  photo: string;
+  recycled?: number;
+  residual?: number;
+  center?: string;
+  processing: string;
+  remarks?: string;
+}
+export interface Ticket {
+  id: string;
+  number: string;
+  status: string;
+  payment: string;
+  customer: Person;
+  operator?: Person;
+  items: Item[];
+  address: string;
+  area: Entry;
+  date: string;
+  slot: string;
+  instructions: string;
+  scheduled?: string;
+  time?: string;
+  estimated: number;
+  final?: number;
+  notes?: string;
+  proof?: string;
+  reason?: string;
+  createdAt: string;
+  collectedAt?: string;
+  history: { status: string; at: string }[];
+  transactions: {
+    id: string;
+    amount: number;
+    method: string;
+    at: string;
+    status: string;
+  }[];
+}
+export type Data = {
+  categories: Entry[];
+  areas: Entry[];
+  operators: Entry[];
+  centers: Entry[];
+  requests: Ticket[];
+  alerts: { eventId: string; text: string; at: string; id: string }[];
+  stats: Record<string, number>;
+  charts: Record<string, { name: string; value: number }[]>;
+};
+export const base = (role: Role) => (role === "customer" ? "" : "/" + role);
+export const home = (role: Role) => base(role) + "/dashboard";
+export const money = (n?: number) => (n == null ? "—" : "$" + n.toFixed(2));
+export const label = (s: string) => s.replaceAll("_", " ").toLowerCase();
+export const today = () => new Date().toISOString().slice(0, 10);
+export async function api(
+  path: string,
+  body?: unknown,
+  secure = true,
+): Promise<any> {
+  const headers: Record<string, string> = {};
+  if (secure) {
+    const { token } = await api("/auth/token", undefined, false);
+    if (!token) throw Error("Please log in again");
+    headers.Authorization = "Bearer " + token;
+  }
+  if (body && !(body instanceof FormData))
+    headers["Content-Type"] = "application/json";
+  const res = await fetch("/api" + path, {
+    method: body ? "POST" : "GET",
+    headers,
+    body: body instanceof FormData ? body : JSON.stringify(body),
+    cache: "no-store",
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data)
+    throw Error(data?.message || "Service unavailable. Please try again.");
+  return data;
+}
