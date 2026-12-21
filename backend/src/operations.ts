@@ -199,3 +199,110 @@ app.post("/api/requests", only("customer"), async (req, res) => {
   await save(r, "REQUESTED");
   res.status(201).json({ id: r.id });
 });
+app.post("/api/requests/:id/:action", async (req, res) => {
+  const u = res.locals.user,
+    v = req.body;
+  const r = await Pickup.findOne({ _id: id.parse(req.params.id), ...scope(u) });
+  check(r, "Request unavailable", 404);
+  const early = ["REQUESTED", "APPROVED", "SCHEDULED"].includes(r.status!);
+  const op = u.role === "operator",
+    admin = u.role === "admin";
+  let next: string;
+  switch (req.params.action) {
+    case "cancel":
+      check(!op && early);
+      next = "CANCELLED";
+      break;
+    case "reject":
+      check(admin && early);
+      r.reason = str.parse(v.reason);
+      next = "REJECTED";
+      break;
+    case "assign": {
+      check(admin && early);
+      const operator = await users.findOne({
+        _id: new ObjectId(id.parse(v.operator)),
+        role: "operator",
+        active: true,
+      });
+      check(operator, "Choose an active operator");
+      r.operator = person(operator);
+      r.scheduled = undefined;
+      r.time = undefined;
+      next = "APPROVED";
+      break;
+    }
+    case "schedule": {
+      check(op && r.status === "APPROVED");
+      const sched = schedule(v);
+      r.scheduled = sched.date;
+      r.time = sched.slot;
+      next = "SCHEDULED";
+      break;
+    }
+    case "collect":
+      check(op && r.status === "SCHEDULED");
+      for (const item of r.items) item.actual = positive.parse(v[item.id]);
+      r.markModified("items");
+      r.proof = image.parse(v.proof);
+      r.notes = optional.parse(v.notes);
+      r.collectedAt = new Date();
+      r.final = fee(r.items, "actual");
+      check(
+        r.final >= 0.5 && r.final <= 999999.99,
+        "Stripe requires a total between $0.50 and $999,999.99",
+      );
+      next = "COLLECTED";
+      break;
+    case "confirm":
+      check(op && r.status === "COLLECTED");
+      next = "AWAITING_PAYMENT";
+      break;
+    case "process": {
+      check(op && r.status === "PAID" && r.payment === "PAID");
+      const item = r.items.find((i) => i.id === v.item);
+      check(item && item.processing === "PENDING");
+      const recycled = weight.parse(v.recycled),
+        residual = weight.parse(v.residual);
+      check(
+        units(recycled) + units(residual) === units(item.actual),
+        "Weights must balance",
+      );
+      Object.assign(item, {
+        recycled,
+        residual,
+        center: v.center ? (await active("centers", v.center)).name : undefined,
+        centerId: v.center || undefined,
+        remarks: optional.parse(v.remarks),
+        processing: "PROCESSED",
+      });
+      r.markModified("items");
+      next = "PAID";
+      break;
+    }
+    case "complete":
+      check(
+        op &&
+          r.status === "PAID" &&
+          r.items.every((i) => i.processing === "PROCESSED"),
+      );
+      next = "COMPLETED";
+      break;
+    default:
+      throw Object.assign(Error("Action unavailable"), { status: 404 });
+  }
+  await save(
+    r,
+    next,
+    r.reason ||
+      (req.params.action === "process"
+        ? "Sorting updated"
+        : req.params.action === "assign"
+          ? "Assigned to " + r.operator.name
+          : req.params.action === "schedule"
+            ? r.scheduled + " " + r.time
+            : ""),
+  );
+  res.json({ ok: true });
+});
+app.use(errors);
