@@ -1,0 +1,12 @@
+import "./style.css";
+export const metadata = {
+  title: "Loopkind • Collection & recycling",
+  description: "Book a pickup and follow your materials through recycling.",
+};
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" data-theme="light">
+      <body>{children}</body>
+    </html>
+  );
+}
