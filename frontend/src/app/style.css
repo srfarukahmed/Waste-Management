@@ -379,3 +379,113 @@ td a {
 .mobile {
   display: none;
 }
+@media (max-width: 940px) {
+  nav {
+    display: none;
+  }
+  nav.expanded {
+    display: grid;
+    position: absolute;
+    top: 90%;
+    background: white;
+    padding: 22px;
+    border-radius: 16px;
+    width: 100%;
+  }
+  .mobile {
+    display: flex;
+    padding: 8px;
+  }
+  .shell {
+    display: block;
+  }
+  aside {
+    flex-flow: row wrap;
+    gap: 4px;
+    padding: 12px;
+  }
+  aside a {
+    padding: 7px;
+    font-size: 0.87rem;
+  }
+  aside .brand {
+    width: 100%;
+    margin: 0;
+  }
+  .stepsGrid {
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .heroBox {
+    grid-template-columns: 1fr;
+    padding: 28px 20px;
+  }
+  .heroBox img {
+    max-width: 350px;
+    margin: auto;
+  }
+  header {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 14px 0;
+  }
+  header .row {
+    gap: 8px;
+    font-size: 0.87rem;
+  }
+  .brand {
+    font-size: 1.25rem;
+  }
+  .btn,
+  button {
+    padding: 10px 14px;
+  }
+  .panel,
+  fieldset {
+    padding: 13px;
+  }
+  table {
+    font-size: 0.78rem;
+  }
+  .badge {
+    font-size: 0.73rem;
+    padding: 4px;
+  }
+  td summary {
+    display: block;
+  }
+  main > section {
+    margin-bottom: 14px;
+  }
+  .shell .row {
+    gap: 7px;
+  }
+  .shell .row button {
+    font-size: 0.8rem;
+  }
+}
+
+.flowColumn[hidden] {
+  display: none;
+}
+.shell .cards:not(.charts) article {
+  border-top: 4px solid #96d276;
+}
+.shell .cards:not(.charts) article:first-child {
+  background: var(--ink);
+  color: white;
+}
+.shell .cards:not(.charts) h3 {
+  font-size: 2rem;
+}
+@media (max-width: 540px) {
+  .shell .cards:not(.charts) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    font-size: 0.87rem;
+  }
+  .shell .cards:not(.charts) h3 {
+    font-size: 1.45rem;
+  }
+}
