@@ -56,3 +56,54 @@ export function Field({
     </label>
   );
 }
+export function Upload({
+  name,
+  title,
+  value,
+  required = false,
+}: {
+  name: string;
+  title: string;
+  value?: string;
+  required?: boolean;
+}) {
+  const [url, set] = useState(value || ""),
+    [busy, wait] = useState(false),
+    [error, fail] = useState("");
+  return (
+    <label>
+      {title} {required ? "" : "(optional)"}
+      {url && <img width="80" src={url} alt={title} />}
+      <input type="hidden" name={name} value={url} />
+      <input
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        required={required && !url}
+        disabled={busy}
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          wait(true);
+          fail("");
+          const el = e.target;
+          try {
+            if (
+              !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+              file.size > 5000000
+            )
+              throw Error("Choose a JPG, PNG or WebP up to 5 MB");
+            const f = new FormData();
+            f.append("image", file);
+            set((await api("/upload", f)).url);
+          } catch (e) {
+            el.value = "";
+            fail(String(e));
+          } finally {
+            wait(false);
+          }
+        }}
+      />
+      {busy ? "Uploading…" : error}
+    </label>
+  );
+}
