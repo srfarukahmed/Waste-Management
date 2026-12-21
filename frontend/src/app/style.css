@@ -1,0 +1,282 @@
+@import "tailwindcss";
+@plugin "daisyui" {
+  themes: light --default;
+}
+:root {
+  --ink: #103c32;
+  --leaf: #147553;
+  --lime: #c0ee70;
+}
+body {
+  background: #fafbf7;
+  color: var(--ink);
+  font:
+    16px/1.55 "Segoe UI",
+    Arial,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+* {
+  min-width: 0;
+}
+main,
+header {
+  width: min(94%, 1330px);
+  margin: auto;
+}
+header,
+nav,
+.row,
+.brand,
+summary {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+header,
+.spread {
+  justify-content: space-between;
+}
+header {
+  padding: 24px 1%;
+  position: relative;
+  z-index: 4;
+}
+nav {
+  gap: 2vw;
+}
+a,
+summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+a:hover,
+summary:hover {
+  color: #24986c;
+}
+.brand {
+  font-size: 1.6rem;
+  letter-spacing: -1.4px;
+  font-weight: 800;
+  gap: 6px;
+}
+.row {
+  flex-wrap: wrap;
+}
+.row > * {
+  max-width: 100%;
+}
+.flowColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: stretch;
+}
+button,
+.btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 21px;
+  border-radius: 999px;
+  height: auto;
+  background: var(--ink);
+  color: white;
+  font-weight: 650;
+  font-size: 0.94rem;
+  line-height: 1.4;
+  cursor: pointer;
+  border: 1px solid transparent;
+  box-shadow: none;
+  transition: 0.2s;
+}
+button:hover,
+.btn:hover,
+.selected {
+  background: var(--lime);
+  color: var(--ink);
+}
+button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.outline {
+  outline: none;
+  color: var(--ink);
+  background: transparent;
+  border-color: #87aa92;
+}
+main > section {
+  margin: 0 auto 38px;
+  padding: clamp(16px, 4vw, 58px);
+}
+.heroBox,
+.mint,
+.dark {
+  border-radius: 36px;
+  background: #e8f4da;
+}
+.heroBox {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  align-items: center;
+  background: linear-gradient(112deg, #edf6df, #def0c6);
+  padding-block: 3.6vw;
+}
+.heroBox img {
+  width: 100%;
+}
+small {
+  font-size: 0.76rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--leaf);
+}
+h1,
+h2,
+h3 {
+  font-weight: 750;
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+}
+h1 {
+  font-size: clamp(3.6rem, 7.4vw, 7.4rem);
+  margin: 24px 0;
+}
+em {
+  color: var(--leaf);
+  font-family: Georgia;
+  font-weight: 500;
+}
+h2 {
+  font-size: clamp(2rem, 4vw, 3.6rem);
+  margin: 12px 0 30px;
+}
+h3 {
+  font-size: 1.35rem;
+  letter-spacing: -0.03em;
+  margin: 8px 0;
+}
+p {
+  margin: 8px 0 18px;
+  max-width: 65ch;
+}
+.heroBox p {
+  max-width: 43ch;
+  font-size: 1.13rem;
+  color: #406056;
+  margin-bottom: 32px;
+}
+.cards,
+.stepsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 20px;
+}
+.stepsGrid {
+  grid-template-columns: repeat(5, 1fr);
+}
+.stepsGrid svg {
+  margin-bottom: 32px;
+  color: var(--leaf);
+}
+.panel,
+fieldset {
+  background: white;
+  padding: 22px;
+  border-radius: 22px;
+  border: 1px solid #dce7db;
+  box-shadow: 0 5px 18px #16382606;
+}
+.cover {
+  width: 100%;
+  height: 190px;
+  object-fit: cover;
+  border-radius: 15px;
+}
+article.flowColumn p {
+  flex: 1;
+}
+.dark,
+aside {
+  background: var(--ink);
+  color: #f4faeb;
+}
+.dark small,
+aside .brand {
+  color: var(--lime);
+}
+footer.dark {
+  border-radius: 32px 32px 0 0;
+  padding: 5vw 5vw 90px;
+}
+summary {
+  padding: 10px 0;
+}
+summary:after {
+  content: "+";
+}
+details[open] > summary:after {
+  content: "−";
+}
+details {
+  position: relative;
+}
+.dropdown-content {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  color: var(--ink);
+  z-index: 6;
+  width: 170px;
+}
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.narrow {
+  max-width: 480px;
+  margin: 5vh auto 12vh;
+}
+.narrow button {
+  margin: 12px 0;
+  width: 100%;
+}
+label {
+  display: grid;
+  gap: 6px;
+  text-transform: capitalize;
+  font-weight: 600;
+  margin: 6px 0;
+}
+input:not([type="checkbox"]),
+select {
+  padding: 11px;
+  border: 1px solid #ccdbd0;
+  border-radius: 10px;
+  background: white;
+  width: 100%;
+  font-weight: 400;
+  text-transform: none;
+}
+.row input:not([type="checkbox"]),
+.row select {
+  width: auto;
+  flex: 1 1 125px;
+}
+input[type="checkbox"] {
+  accent-color: var(--leaf);
+  width: 20px;
+  height: 20px;
+}
+form:has(input[type="file"]:disabled) button {
+  pointer-events: none;
+  opacity: 0.4;
+}
+[role="alert"] {
+  color: #a23323;
+}
