@@ -79,3 +79,76 @@ app.get("/api/dashboard", async (_, res) => {
       : [],
   });
 });
+app.post(
+  ["/api/manage/:kind", "/api/manage/:kind/remove"],
+  only("admin"),
+  async (req, res) => {
+    const kind = z
+      .enum(["categories", "areas", "centers", "operators"])
+      .parse(req.params.kind);
+    const v = req.body,
+      oid = v.id ? new ObjectId(id.parse(v.id)) : undefined;
+    const ops = kind === "operators",
+      remove = req.path.endsWith("/remove");
+    if (remove) {
+      check(oid);
+      const key = {
+        categories: "items.id",
+        areas: "area.id",
+        operators: "operator.id",
+        centers: "items.centerId",
+      }[kind];
+      const used = await Pickup.exists({ [key]: v.id });
+      if (ops) {
+        const filter = { _id: oid, role: "operator" };
+        if (used) await users.updateOne(filter, { $set: { active: false } });
+        else if ((await users.deleteOne(filter)).deletedCount) {
+          for (const col of ["session", "account"])
+            await users.db.collection(col).deleteMany({ userId: oid });
+        }
+      } else if (used)
+        await records.updateOne(
+          { _id: oid, kind },
+          { $set: { active: false } },
+        );
+      else await records.deleteOne({ _id: oid, kind });
+    } else {
+      const common = {
+        active: z.enum(["true", "false"]).parse(v.active) === "true",
+        name: str.parse(v.name),
+      };
+      if (ops) {
+        const target = oid || new ObjectId((await provision(v, "operator")).id);
+        await users.updateOne(
+          { _id: target, role: "operator" },
+          { $set: { ...common, phone: phone.parse(v.phone) } },
+        );
+      } else {
+        const values = {
+          kind,
+          ...common,
+          description: str.parse(v.description),
+          ...(kind === "categories"
+            ? {
+                price: positive.parse(v.price),
+                examples: str.parse(v.examples),
+                image: photo.parse(v.image),
+              }
+            : { city: str.parse(v.city) }),
+        };
+        if (oid) await records.updateOne({ _id: oid, kind }, { $set: values });
+        else await records.insertOne(values);
+      }
+    }
+    res.json({ ok: true });
+  },
+);
+async function active(kind: string, key: string) {
+  const record = await records.findOne({
+    _id: new ObjectId(id.parse(key)),
+    kind,
+    active: true,
+  });
+  check(record, "Selection no longer available");
+  return entry(record);
+}
