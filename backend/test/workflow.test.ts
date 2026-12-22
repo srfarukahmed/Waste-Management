@@ -183,6 +183,8 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     operator = (await crew("me")).id;
   const date = "2099-08-08",
     slot = "08:00–11:00";
+  const quote = await request("assistant", { messages: [{ role: "user", text: "৩ কেজি কাগজ" }] });
+  assert.ok(quote.data.text.includes("3 kg ≈ ৳6.00"));
   const booking = {
     date,
     slot,

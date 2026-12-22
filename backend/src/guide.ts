@@ -2,12 +2,12 @@ import { records } from "./db.js";
 type Message = { role: string; text: string };
 const tips = [
   [
-    /plastic|bottle|pet\b|প্লাস্টিক|বোতল/i,
+    /plastic|bottle|\bpet\b|প্লাস্টিক|বোতল/i,
     "Empty, rinse and dry bottles. Keep food film separate. Sorted plastic is washed, shredded and melted into pellets.",
     "বোতল খালি করে ধুয়ে শুকিয়ে রাখুন। খাবারের মোড়ক আলাদা রাখুন। বাছাই করা প্লাস্টিক কুচি করে গলিয়ে দানা তৈরি হয়।",
   ],
   [
-    /paper|cardboard|carton|book|কাগজ|কার্টন|বই/i,
+    /paper|cardboard|carton|books?\b|কাগজ|কার্টন|বই/i,
     "Flatten boxes and keep paper dry. Remove tape and oily sections. Clean fibre is pulped, screened and rolled into sheets.",
     "কার্টন ভাঁজ করে টেপ ও তেল লাগা অংশ সরিয়ে ফেলুন। শুকনো কাগজ থেকে মণ্ড তৈরি করে নতুন কাগজ বানানো হয়।",
   ],
@@ -80,7 +80,8 @@ export async function guide(messages: Message[]) {
       : undefined);
   if (topic) {
     const c = cats.find((c) => topic[0].test(c.name));
-    const kg = Number(q.match(/(\d+(?:\.\d+)?)\s*kg/i)?.[1]);
+    const normalized = q.replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
+    const kg = Number(normalized.match(/(\d+(?:\.\d+)?)\s*(?:kg|কেজি)/i)?.[1]);
     return (
       (c
         ? c.name +
