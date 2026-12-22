@@ -1,3 +1,4 @@
+import { AreaMap } from "./AreaMap";
 import { useState } from "react";
 import { api, Data, Entry, label, money, Person, Ticket } from "../lib";
 import { Field, Form, Upload } from "./Common";
@@ -83,6 +84,10 @@ export function Booking({ data }: { data: Data }) {
       {review && (
         <>
           <h3>4. Review your request</h3>
+          <AreaMap
+            areas={data.areas}
+            selected={data.areas.find((a) => a.id === review.area)}
+          />
           {items.map((x) => (
             <p key={x.id}>
               {x.name} · {review[x.id]} kg × {money(x.price)}
@@ -207,6 +212,7 @@ export function Detail({
           {r.collectedAt && new Date(r.collectedAt).toLocaleString()} {r.notes}{" "}
           {r.proof && <a href={r.proof}>View collection proof</a>}
         </p>
+        <AreaMap areas={data.areas} selected={r.area} />
         <h3>Progress</h3>
         {r.history.map((h, i) => (
           <div key={i}>
@@ -264,11 +270,30 @@ export function Detail({
           {null}
         </Form>
       )}
-      {user.role === "customer" && s === "AWAITING_PAYMENT" && (
-        <Form submit="Pay Now" action={send("pay")}>
-          Secure checkout with Stripe · {money(r.final)}
-        </Form>
-      )}
+      {user.role === "customer" &&
+        s === "AWAITING_PAYMENT" &&
+        (data.stripeEnabled ? (
+          <Form
+            submit={
+              r.payment === "FAILED"
+                ? "Retry payment"
+                : r.payment === "PENDING"
+                  ? "Resume checkout"
+                  : "Pay Now"
+            }
+            action={send("pay")}
+          >
+            Stripe test checkout · {money(r.final)} · Use test cards only.
+          </Form>
+        ) : (
+          <section className="panel">
+            <h3>Balance due · {money(r.final)}</h3>
+            <p>
+              Card checkout is temporarily unavailable. Your pickup is saved and
+              no charge has been made.
+            </p>
+          </section>
+        ))}
       {op &&
         s === "PAID" &&
         r.items.map(

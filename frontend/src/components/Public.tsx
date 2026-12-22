@@ -1,3 +1,4 @@
+import { AreaMap } from "./AreaMap";
 import { useState } from "react";
 import { motion } from "motion/react";
 import {
@@ -42,7 +43,7 @@ export function Profile({ user }: { user: Person }) {
     </details>
   );
 }
-function Login({ register }: { register: boolean }) {
+function Login({ register, google }: { register: boolean; google?: boolean }) {
   const [err, set] = useState("");
   return (
     <main className="narrow">
@@ -67,23 +68,28 @@ function Login({ register }: { register: boolean }) {
           title="Password · 8+ characters"
         />
       </Form>
-      <button
-        className="outline"
-        onClick={async () => {
-          try {
-            const { url } = await api(
-              "/auth/sign-in/social",
-              { provider: "google", callbackURL: location.origin + "/welcome" },
-              false,
-            );
-            location.assign(url);
-          } catch (e) {
-            set(String(e));
-          }
-        }}
-      >
-        Continue with Google
-      </button>
+      {google && (
+        <button
+          className="outline"
+          onClick={async () => {
+            try {
+              const { url } = await api(
+                "/auth/sign-in/social",
+                {
+                  provider: "google",
+                  callbackURL: location.origin + "/welcome",
+                },
+                false,
+              );
+              location.assign(url);
+            } catch (e) {
+              set(String(e));
+            }
+          }}
+        >
+          Continue with Google
+        </button>
+      )}
       <p role="alert">{err}</p>
       <a href={register ? "/login" : "/register"}>
         {register ? "Already registered? Login" : "Create an account →"}
@@ -159,7 +165,7 @@ export function Public({
         </div>
       </header>
       {auth ? (
-        <Login register={path === "/register"} />
+        <Login google={data.googleEnabled} register={path === "/register"} />
       ) : (
         <main>
           {index && (
@@ -169,7 +175,7 @@ export function Public({
               className="heroBox"
             >
               <div>
-                <small>● &nbsp; Doorstep collection & recycling</small>
+                <small>● &nbsp; Doorstep collection · Dhaka</small>
                 <h1>
                   Less waste.
                   <br />
@@ -283,15 +289,7 @@ export function Public({
               </section>
               <section>
                 <h2>Where we collect</h2>
-                {data.areas.map((a) => (
-                  <p key={a.id}>
-                    <b>
-                      {a.name}, {a.city}
-                    </b>{" "}
-                    · {a.description}
-                  </p>
-                ))}
-                {!data.areas.length && "Service areas coming soon."}
+                <AreaMap areas={data.areas} />
               </section>
               <section>
                 <h2>Common questions</h2>
@@ -312,7 +310,7 @@ export function Public({
         <div>
           <Brand />
           <p>
-            Local pickups and transparent recycling for homes and businesses.
+            Doorstep pickup and recycling for homes and businesses across Dhaka.
           </p>
           © {new Date().getFullYear()} Loopkind
         </div>

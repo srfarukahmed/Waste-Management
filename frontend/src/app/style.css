@@ -489,3 +489,163 @@ td a {
     font-size: 1.45rem;
   }
 }
+
+.coverage {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 28px;
+  align-items: center;
+  background: #f0f5ec;
+  padding: 26px;
+  border: 1px solid #d6e4d4;
+  border-radius: 25px;
+}
+.coverage iframe {
+  display: block;
+  width: 100%;
+  border-radius: 16px;
+  height: 340px;
+  border: 1px solid #c5d7c7;
+}
+.coverage small {
+  font-size: 11px;
+  letter-spacing: 0.045em;
+}
+.coverage .areaPicker,
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 16px 0;
+}
+.areaPicker button,
+.suggestions button {
+  font-size: 13px;
+  padding: 8px 13px;
+  background: white;
+  color: var(--ink);
+  border: 1px solid #cfdfd1;
+}
+.areaPicker button[aria-pressed="true"],
+.suggestions button:hover {
+  background: var(--ink);
+  color: white;
+}
+.compactMap iframe {
+  height: 180px;
+}
+.chatbox section.assistantWindow {
+  display: flex;
+  flex-direction: column;
+  width: min(395px, calc(100vw - 28px));
+  max-height: calc(100dvh - 40px);
+  border: 1px solid #d5e3d4;
+  background: white;
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 16px 65px #0d392a38;
+}
+.botHead,
+.botFooter,
+.assistantWindow form {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 16px;
+}
+.botHead {
+  background: #113e32;
+  color: #e4f5e9;
+  font-size: 12px;
+}
+.botLogo {
+  background: var(--lime);
+  border-radius: 50%;
+  padding: 10px;
+  color: var(--ink);
+}
+.botHead strong {
+  font-size: 18px;
+  color: white;
+}
+.botHead button,
+.botFooter button {
+  background: transparent;
+  padding: 5px 7px;
+  font-size: 13px;
+  color: inherit;
+}
+.botHead button:first-of-type,
+.botFooter button {
+  margin-left: auto;
+}
+.botFooter {
+  font-size: 13px;
+  padding: 0 16px 12px;
+}
+.assistantWindow .messages {
+  background: #f6f8f3;
+  height: clamp(160px, 36dvh, 345px);
+  min-height: 60px;
+  padding: 16px;
+  overflow-y: auto;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.assistantWindow .messages p {
+  width: fit-content;
+  max-width: 92%;
+  border-radius: 16px 16px 16px 4px;
+  margin: 0 0 13px;
+  padding: 12px 14px;
+}
+.assistantWindow .messages .model {
+  background: white;
+  border: 1px solid #e1e7de;
+}
+.assistantWindow .messages .user {
+  margin-left: auto;
+  border-radius: 16px 16px 4px 16px;
+}
+.assistantWindow .suggestions {
+  margin: 12px 14px 0;
+}
+.assistantWindow .suggestions button {
+  font-size: 12px;
+  padding: 6px 10px;
+}
+.assistantWindow form {
+  padding: 12px 14px;
+}
+.assistantWindow form input {
+  flex: 1;
+}
+.assistantWindow form button {
+  padding: 13px;
+}
+@media (max-width: 760px) {
+  .coverage {
+    grid-template-columns: 1fr;
+    padding: 16px;
+    gap: 12px;
+  }
+  .coverage iframe {
+    height: 230px;
+  }
+  .chatbox {
+    bottom: 12px;
+    right: 12px;
+  }
+  .chatbox > button span {
+    display: none;
+  }
+  .chatbox > button {
+    padding: 13px;
+  }
+}
+@media (max-height: 500px) {
+  .assistantWindow .suggestions,
+  .botFooter {
+    display: none;
+  }
+}

@@ -81,7 +81,7 @@ function Manage({
                 <Field
                   name="price"
                   type="number"
-                  title="USD per kg"
+                  title="BDT per kg"
                   value={edit?.price}
                 />
                 <Upload
@@ -303,18 +303,53 @@ export function Dashboard({
             <List rows={data.requests.slice(0, 5)} root={prefix} />
           </>
         ) : current === "profile" ? (
-          <Form
-            submit="Update profile"
-            action={async (v) => {
-              await api("/profile", v);
-              location.reload();
-            }}
-          >
-            {user.email}
-            <Field name="name" value={user.name} />
-            <Field name="phone" type="tel" value={user.phone} />
-            <Upload name="image" title="Profile photo" value={user.image} />
-          </Form>
+          <>
+            <Form
+              submit="Update profile"
+              action={async (v) => {
+                await api("/profile", v);
+                location.reload();
+              }}
+            >
+              {user.email}
+              <Field name="name" value={user.name} />
+              <Field name="phone" type="tel" value={user.phone} />
+              <Upload name="image" title="Profile photo" value={user.image} />
+            </Form>
+            <Form
+              submit="Change password"
+              action={async (v) => {
+                if (v.newPassword !== v.confirmPassword)
+                  throw Error("New passwords do not match");
+                await api(
+                  "/auth/change-password",
+                  {
+                    currentPassword: v.currentPassword,
+                    newPassword: v.newPassword,
+                    revokeOtherSessions: true,
+                  },
+                  false,
+                );
+                location.assign(dash + "/profile?password=updated");
+              }}
+            >
+              <h3>Account security</h3>
+              {location.search.includes("password=updated") && (
+                <b>Password updated.</b>
+              )}
+              <Field
+                name="currentPassword"
+                type="password"
+                title="Current password"
+              />
+              <Field name="newPassword" type="password" title="New password" />
+              <Field
+                name="confirmPassword"
+                type="password"
+                title="Confirm new password"
+              />
+            </Form>
+          </>
         ) : current === "notifications" ? (
           data.alerts.length ? (
             data.alerts.map((a) => (

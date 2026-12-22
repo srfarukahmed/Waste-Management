@@ -63,6 +63,8 @@ export interface Ticket {
   }[];
 }
 export type Data = {
+  googleEnabled?: boolean;
+  stripeEnabled?: boolean;
   categories: Entry[];
   areas: Entry[];
   operators: Entry[];
@@ -74,9 +76,17 @@ export type Data = {
 };
 export const base = (role: Role) => (role === "customer" ? "" : "/" + role);
 export const home = (role: Role) => base(role) + "/dashboard";
-export const money = (n?: number) => (n == null ? "—" : "$" + n.toFixed(2));
+export const money = (n?: number) =>
+  n == null
+    ? "—"
+    : "৳" +
+      n.toLocaleString("en-BD", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
 export const label = (s: string) => s.replaceAll("_", " ").toLowerCase();
-export const today = () => new Date().toISOString().slice(0, 10);
+export const today = () =>
+  new Date(Date.now() + 21600000).toISOString().slice(0, 10);
 export async function api(
   path: string,
   body?: unknown,

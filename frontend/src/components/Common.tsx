@@ -152,19 +152,80 @@ export function Chat() {
   const [open, toggle] = useState(false),
     [messages, set] = useState<{ role: string; text: string }[]>([]),
     [busy, wait] = useState(false),
-    [err, fail] = useState("");
+    [err, fail] = useState(""),
+    [mode, setMode] = useState(""),
+    [draft, write] = useState(""),
+    [bn, lang] = useState(false);
+  const prompts = bn
+    ? ["কাগজের দাম কত?", "কোন এলাকায় আসেন?", "পিকআপ বুকিং", "প্লাস্টিক বোতল"]
+    : [
+        "Pickup areas",
+        "Paper price per kg",
+        "Book a pickup",
+        "How to sort plastic",
+      ];
+  async function send(text: string) {
+    if (!text.trim() || busy) return;
+    const next = [...messages, { role: "user", text: text.trim() }];
+    set(next);
+    write("");
+    wait(true);
+    fail("");
+    try {
+      const output = await api(
+        "/assistant",
+        { messages: next.slice(-9) },
+        false,
+      );
+      setMode(output.mode);
+      set([...next, { role: "model", text: output.text }]);
+    } catch {
+      fail(
+        bn
+          ? "সংযোগ হয়নি। আবার চেষ্টা করুন।"
+          : "Couldn’t connect. Please try again.",
+      );
+      write(text);
+      set(messages);
+    } finally {
+      wait(false);
+    }
+  }
   return (
     <div className="chatbox">
       {open && (
-        <section className="panel flowColumn">
-          <h3>Recycling assistant</h3>
+        <section className="assistantWindow" aria-label="Recycling assistant">
+          <div className="botHead">
+            <div className="botLogo">
+              <Recycle />
+            </div>
+            <div>
+              <strong>Loopkind guide</strong>
+              <div>
+                {mode === "gemini"
+                  ? "Gemini AI"
+                  : bn
+                    ? "ঢাকা · রিসাইক্লিং সহায়তা"
+                    : "Dhaka · Recycling help"}
+              </div>
+            </div>
+            <button onClick={() => lang(!bn)}>{bn ? "EN" : "বাংলা"}</button>
+            <button aria-label="Close chat" onClick={() => toggle(false)}>
+              <X size={19} />
+            </button>
+          </div>
           <div
             className="messages"
+            aria-live="polite"
             ref={(el) => {
               if (el) el.scrollTop = el.scrollHeight;
             }}
           >
-            What would you like to recycle?
+            <p className="model">
+              {bn
+                ? "কী রিসাইকেল করতে চান? বর্জ্যের নাম বা ওজন লিখুন।"
+                : "What are you clearing out? Ask about a material, a pickup area or an estimate such as 4 kg of paper."}
+            </p>
             {messages.map((m, i) => (
               <p className={m.role} key={i}>
                 {m.text}
@@ -173,52 +234,59 @@ export function Chat() {
             {busy && <span className="loading loading-dots" />}
             {err && <p role="alert">{err}</p>}
           </div>
+          <div className="suggestions">
+            {prompts.map((p) => (
+              <button key={p} disabled={busy} onClick={() => send(p)}>
+                {p}
+              </button>
+            ))}
+          </div>
           <form
-            className="row"
-            onSubmit={async (e) => {
+            onSubmit={(e) => {
               e.preventDefault();
-              const f = e.currentTarget;
-              const text = String(new FormData(f).get("text")).trim();
-              if (!text || busy) return;
-              const next = [...messages, { role: "user", text }];
-              set(next);
-              f.reset();
-              wait(true);
-              fail("");
-              try {
-                set([
-                  ...next,
-                  {
-                    role: "model",
-                    text: (
-                      await api(
-                        "/assistant",
-                        { messages: next.slice(-9) },
-                        false,
-                      )
-                    ).text,
-                  },
-                ]);
-              } catch (e) {
-                fail(String(e));
-              } finally {
-                wait(false);
-              }
+              void send(draft);
             }}
           >
-            <input name="text" aria-label="Message" maxLength={800} required />
-            <button disabled={busy} aria-label="Send">
+            <input
+              name="text"
+              placeholder={bn ? "প্রশ্ন লিখুন…" : "Ask about recycling…"}
+              aria-label="Message"
+              maxLength={800}
+              value={draft}
+              onChange={(e) => write(e.target.value)}
+              required
+            />
+            <button disabled={busy || !draft.trim()} aria-label="Send">
               <Send size={18} />
             </button>
           </form>
+          <div className="botFooter">
+            <a href="/dashboard/request-pickup">
+              {bn ? "পিকআপ বুক করুন" : "Request pickup"} →
+            </a>
+            <button
+              disabled={busy}
+              onClick={() => {
+                set([]);
+                fail("");
+                write("");
+                setMode("");
+              }}
+            >
+              {bn ? "মুছুন" : "Clear chat"}
+            </button>
+          </div>
         </section>
       )}
-      <button
-        aria-label="Toggle recycling assistant"
-        onClick={() => toggle(!open)}
-      >
-        {open ? <X /> : <MessageCircle />}
-      </button>
+      {!open && (
+        <button
+          aria-label="Toggle recycling assistant"
+          onClick={() => toggle(true)}
+        >
+          <MessageCircle />
+          <span>Ask Loopkind</span>
+        </button>
+      )}
     </div>
   );
 }

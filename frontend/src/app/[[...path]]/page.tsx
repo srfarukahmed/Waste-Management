@@ -13,7 +13,9 @@ export default function Page() {
     [paymentWarning, warn] = useState(""),
     [err, fail] = useState("");
   const locked = /^\/(admin|operator|dashboard)(\/|$)/.test(path);
+  const awaitingApi = process.env.NEXT_PUBLIC_AWAITING_API === "true";
   useEffect(() => {
+    if (awaitingApi) return;
     (async () => {
       try {
         if (location.search.includes("pickup=1"))
@@ -39,7 +41,10 @@ export default function Page() {
           return location.replace("/login");
         const result = new URLSearchParams(location.search).get("result");
         if (result && /^\/dashboard\/requests\/[a-f0-9]{24}$/.test(path))
-          await api(path.slice(10) + "/pay", { result }).catch(() =>
+          await api(path.slice(10) + "/pay", {
+            result,
+            sessionId: new URLSearchParams(location.search).get("session_id"),
+          }).catch(() =>
             warn(
               "Checkout could not be verified. Check the payment status before retrying.",
             ),
@@ -60,7 +65,45 @@ export default function Page() {
         fail(String(e));
       }
     })();
-  }, [path, locked]);
+  }, [path, locked, awaitingApi]);
+  if (awaitingApi) {
+    if (locked || ["/login", "/register", "/welcome"].includes(path))
+      return (
+        <main className="narrow">
+          <h2>Online booking opens soon</h2>
+          <p>
+            Sign-in, registration and pickup requests are temporarily
+            unavailable.
+          </p>
+          <a className="btn" href="/">
+            Return home
+          </a>
+        </main>
+      );
+    return (
+      <>
+        <p
+          role="status"
+          style={{ margin: "0 auto", padding: "10px", textAlign: "center" }}
+        >
+          Preview · Online booking and account access are coming soon.
+        </p>
+        <Public
+          path={path}
+          data={{
+            categories: [],
+            areas: [],
+            operators: [],
+            centers: [],
+            requests: [],
+            alerts: [],
+            stats: {},
+            charts: {},
+          }}
+        />
+      </>
+    );
+  }
   if (err)
     return (
       <main>
