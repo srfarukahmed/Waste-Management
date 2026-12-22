@@ -6,7 +6,7 @@ import { Pickup, env, check, errors, origin, units, id, save } from "./db.js";
 export function createBilling(
   stripe = () => {
     check(
-      process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_") &&
+      /^(?:rk|sk)_test_/.test(process.env.STRIPE_SECRET_KEY ?? "") &&
         process.env.STRIPE_WEBHOOK_SECRET,
       "Stripe test checkout is not connected. You have not been charged.",
       409,

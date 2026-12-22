@@ -41,7 +41,7 @@ async function catalog(all = false) {
       process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
     ),
     stripeEnabled: Boolean(
-      process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_") &&
+      /^(?:rk|sk)_test_/.test(process.env.STRIPE_SECRET_KEY ?? "") &&
       process.env.STRIPE_WEBHOOK_SECRET,
     ),
     categories: await read("categories"),
