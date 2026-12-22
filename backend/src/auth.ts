@@ -76,7 +76,7 @@ export async function provision(input: unknown, role: "operator" | "admin") {
 export const identity = express();
 identity.all("/api/auth/*path", (req, res, next) => {
   if (
-    !/^\/api\/auth\/(sign-in\/(email|social)|callback\/google|get-session|sign-out|change-password|token|jwks)$/.test(
+    !/^\/api\/auth\/(sign-in\/(email|social)|callback\/google|link-social|get-session|sign-out|change-password|token|jwks)$/.test(
       req.path,
     )
   )

@@ -47,6 +47,9 @@ function Login({ register, google }: { register: boolean; google?: boolean }) {
   const [err, set] = useState("");
   return (
     <main className="narrow">
+      {typeof window !== "undefined" && location.search.includes("google=failed") && (
+        <p role="alert">Google sign-in did not complete. If you already use a password, log in with it first and choose Connect Google in your profile.</p>
+      )}
       <h2>{register ? "Create your account" : "Welcome back"}</h2>
       <Form
         submit={register ? "Register" : "Login"}
@@ -78,6 +81,7 @@ function Login({ register, google }: { register: boolean; google?: boolean }) {
                 {
                   provider: "google",
                   callbackURL: location.origin + "/welcome",
+                  errorCallbackURL: location.origin + "/login?google=failed",
                 },
                 false,
               );

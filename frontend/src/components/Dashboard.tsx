@@ -316,6 +316,27 @@ export function Dashboard({
               <Field name="phone" type="tel" value={user.phone} />
               <Upload name="image" title="Profile photo" value={user.image} />
             </Form>
+            {data.googleEnabled && (
+              <Form
+                submit="Connect Google"
+                action={async () => {
+                  const profile = location.origin + dash + "/profile";
+                  const { url } = await api("/auth/link-social", {
+                    provider: "google",
+                    callbackURL: profile + "?google=connected",
+                    errorCallbackURL: profile + "?google=failed",
+                    disableRedirect: true,
+                  }, false);
+                  if (!url) throw Error("Google authorization is unavailable.");
+                  location.assign(url);
+                }}
+              >
+                <h3>Google sign-in</h3>
+                <p>Choose the Google account matching {user.email}.</p>
+                {location.search.includes("google=connected") && <b>Google connected. You can now sign in with Google.</b>}
+                {location.search.includes("google=failed") && <p role="alert">Unable to connect Google. Check the email and try again.</p>}
+              </Form>
+            )}
             <Form
               submit="Change password"
               action={async (v) => {
