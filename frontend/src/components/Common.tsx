@@ -154,6 +154,7 @@ export function Chat() {
     [busy, wait] = useState(false),
     [err, fail] = useState(""),
     [mode, setMode] = useState(""),
+    [gemini, enableAI] = useState(false),
     [draft, write] = useState(""),
     [bn, lang] = useState(false);
   const prompts = bn
@@ -174,7 +175,7 @@ export function Chat() {
     try {
       const output = await api(
         "/assistant",
-        { messages: next.slice(-9) },
+        { messages: next.slice(-9), geminiOptIn: gemini },
         false,
       );
       setMode(output.mode);
@@ -204,9 +205,13 @@ export function Chat() {
               <div>
                 {mode === "gemini"
                   ? "Gemini AI"
-                  : bn
-                    ? "ঢাকা · রিসাইক্লিং সহায়তা"
-                    : "Dhaka · Recycling help"}
+                  : gemini && mode === "guide"
+                    ? bn
+                      ? "স্থানীয় গাইড"
+                      : "Local guide"
+                    : bn
+                      ? "ঢাকা · রিসাইক্লিং সহায়তা"
+                      : "Dhaka · Recycling help"}
               </div>
             </div>
             <button onClick={() => lang(!bn)}>{bn ? "EN" : "বাংলা"}</button>
@@ -234,6 +239,25 @@ export function Chat() {
             {busy && <span className="loading loading-dots" />}
             {err && <p role="alert">{err}</p>}
           </div>
+          <label className="geminiConsent">
+            <input
+              type="checkbox"
+              checked={gemini}
+              disabled={busy}
+              onChange={(e) => {
+                enableAI(e.target.checked);
+                setMode("");
+                set([]);
+                write("");
+                fail("");
+              }}
+            />
+            <span>
+              {bn
+                ? "আমি ১৮+। নতুন চ্যাটে Gemini চাই। Google চ্যাট পর্যালোচনা ও প্রশিক্ষণে ব্যবহার করতে পারে। ব্যক্তিগত তথ্য দেবেন না।"
+                : "I’m 18+ and want Gemini for a new chat. Google may review chats and use them for training. Don’t share personal data."}
+            </span>
+          </label>
           <div className="suggestions">
             {prompts.map((p) => (
               <button key={p} disabled={busy} onClick={() => send(p)}>

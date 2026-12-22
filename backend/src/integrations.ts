@@ -78,7 +78,23 @@ integrations.post("/api/assistant", express.json(), async (req, res) => {
     .min(1)
     .max(9)
     .parse(req.body.messages);
-  if (!process.env.GEMINI_API_KEY || !process.env.GEMINI_MODEL)
+  const question = messages.at(-1)!.text;
+  const localOnly =
+    /area|coverage|pickup|booking|price|cost|fee|rate|\bkg\b|এলাকা|পিকআপ|দাম|খরচ|কেজি|ঠিকানা/i.test(
+      question,
+    );
+  const privateData = messages.some(({ text }) =>
+    /@|https?:|(?:[0-9০-৯][ .()-]*){7}|LK-[a-f0-9]{12}|password|passport|address|phone number|পাসওয়ার্ড|ফোন নম্বর|ঠিকানা/i.test(
+      text,
+    ),
+  );
+  if (
+    req.body.geminiOptIn !== true ||
+    privateData ||
+    localOnly ||
+    !process.env.GEMINI_API_KEY ||
+    !process.env.GEMINI_MODEL
+  )
     return res.json({ text: await guide(messages), mode: "guide" });
   const categories = await records
     .find(
@@ -102,6 +118,7 @@ integrations.post("/api/assistant", express.json(), async (req, res) => {
           "x-goog-api-key": env("GEMINI_API_KEY"),
         },
         body: JSON.stringify({
+          generationConfig: { maxOutputTokens: 750 },
           system_instruction: { parts: [{ text: system }] },
           contents: messages.map((m) => ({
             role: m.role,

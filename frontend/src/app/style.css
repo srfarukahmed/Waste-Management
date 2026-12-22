@@ -649,3 +649,23 @@ td a {
     display: none;
   }
 }
+
+.geminiConsent {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 15px 0;
+  color: #325748;
+  font-size: 12px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.geminiConsent input {
+  appearance: auto;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0;
+  padding: 0;
+  flex: none;
+  accent-color: #155e47;
+}

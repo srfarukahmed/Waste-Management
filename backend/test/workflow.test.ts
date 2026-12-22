@@ -183,7 +183,9 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     operator = (await crew("me")).id;
   const date = "2099-08-08",
     slot = "08:00–11:00";
-  const quote = await request("assistant", { messages: [{ role: "user", text: "৩ কেজি কাগজ" }] });
+  const quote = await request("assistant", {
+    messages: [{ role: "user", text: "৩ কেজি কাগজ" }],
+  });
   assert.ok(quote.data.text.includes("3 kg ≈ ৳6.00"));
   const booking = {
     date,
@@ -401,16 +403,22 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     },
   );
   await request("assistant", { messages: [] }, "", "", 400);
-  await request(
-    "assistant",
-    { messages: [{ role: "user", text: "fail" }] },
-    "",
-    "",
-    200,
-  );
+  for (const [text, geminiOptIn] of [
+    ["Paper", false],
+    ["fail", true],
+    ["a@example.com", true],
+    ["৩ কেজি কাগজ", true],
+  ] as const) {
+    const answer = await request("assistant", {
+      geminiOptIn,
+      messages: [{ role: "user", text }],
+    });
+    assert.equal(answer.data.mode, "guide");
+  }
   assert.equal(
     (
       await request("assistant", {
+        geminiOptIn: true,
         messages: [
           { role: "user", text: "Recycling?" },
           { role: "model", text: "Which material?" },

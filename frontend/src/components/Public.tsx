@@ -108,7 +108,7 @@ const info: Record<string, string[]> = {
   ],
   "/privacy": [
     "Privacy policy",
-    "Google sign-in uses your Google account ID, name, email and profile picture to authenticate you and manage your Loopkind profile. We store account and pickup records in MongoDB Atlas. We use contact details, addresses and uploaded images to coordinate collections. Vercel and Render host the service. Stripe processes test payments. The area map loads from OpenStreetMap. Our built-in guide answers chat questions locally on our server unless Gemini is enabled, in which case Google processes the conversation. Keep personal information out of chat. For access or deletion requests, email srfarukahmed@gmail.com.",
+    "Google sign-in uses your Google account ID, name, email and profile picture to authenticate you and manage your Loopkind profile. We store account and pickup records in MongoDB Atlas. We use contact details, addresses and uploaded images to coordinate collections. Vercel and Render host the service. Stripe processes test payments. The area map loads from OpenStreetMap. Our built-in guide answers chat questions locally on our server unless you opt into Gemini (18+). Google may review messages and responses and use them for model training. Switching modes starts a new conversation. Keep personal information out of chat. For access or deletion requests, email srfarukahmed@gmail.com.",
   ],
   "/terms": [
     "Terms and conditions",
