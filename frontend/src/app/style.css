@@ -669,3 +669,22 @@ td a {
   flex: none;
   accent-color: #155e47;
 }
+
+.paymentBadge {
+  display: inline-block;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  font-weight: 700;
+  color: #825010;
+  overflow-wrap: anywhere;
+}
+.paymentBadge[data-state="PAID"] {
+  color: #146244;
+}
+.paymentBadge[data-state="FAILED"] {
+  color: #a52d27;
+}
+.shell td .badge {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

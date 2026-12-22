@@ -10,7 +10,7 @@ export async function report(u: any) {
     { $project: { _id: 0, name: "$_id", value: { $round: ["$value", 2] } } },
   ];
   const month = (key: string) => ({
-    $dateToString: { date: key, format: "%Y-%m" },
+    $dateToString: { date: key, format: "%Y-%m", timezone: "Asia/Dhaka" },
   });
   const [r] = await Pickup.aggregate([
     { $match: scope(u) },

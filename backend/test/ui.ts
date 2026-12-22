@@ -29,7 +29,7 @@ export async function run() {
       if (await page.getByText("Unable to load").count())
         throw Error(await page.locator("body").innerText());
     };
-    const fits = async () => {
+    const checkWidth = async () => {
       await page
         .waitForFunction(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -51,6 +51,14 @@ export async function run() {
           assert.fail("Layout overflow");
         });
     };
+    const fits = async () => {
+      const original = page.viewportSize()!;
+      for (const width of [360, 768, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        await checkWidth();
+      }
+      await page.setViewportSize(original);
+    };
     await go("/");
     await page
       .locator("img.cover")
@@ -59,7 +67,7 @@ export async function run() {
     await page.screenshot({ path: "../home.png" });
     for (const width of [390, 768, 1280]) {
       await page.setViewportSize({ width, height: 850 });
-      await fits();
+      await checkWidth();
     }
     for (const route of [
       "/about",
@@ -90,17 +98,35 @@ export async function run() {
           .waitFor();
       for (const width of [390, 768, 1280]) {
         await page.setViewportSize({ width, height: 850 });
-        await fits();
+        await checkWidth();
       }
     }
     await go("/");
     await page
       .getByRole("button", { name: "Toggle recycling assistant" })
       .click();
+    await page.getByRole("checkbox", { name: /18.*Gemini/ }).check();
     await page.fill('input[name="text"]', "Paper");
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await page.getByText("Keep paper dry.").waitFor();
+    await page.getByText("Gemini AI", { exact: true }).waitFor();
+    await page.getByRole("checkbox", { name: /18.*Gemini/ }).uncheck();
+    assert.equal(await page.getByText("Keep paper dry.").count(), 0);
     await go("/register");
+    await page.fill("input[name=phone]", "-------");
+    assert.equal(
+      await page
+        .locator("input[name=phone]")
+        .evaluate((el: HTMLInputElement) => el.checkValidity()),
+      false,
+    );
+    await page.fill("input[name=name]", "   ");
+    assert.equal(
+      await page
+        .locator("input[name=name]")
+        .evaluate((el: HTMLInputElement) => el.checkValidity()),
+      false,
+    );
     await page.fill("input[name=name]", "New resident");
     await page.fill("input[name=phone]", "1234567890");
     await page.fill("input[name=email]", "new@example.com");
@@ -125,12 +151,19 @@ export async function run() {
       await fits();
     }
     await go("/dashboard/payments");
+    await fits();
+    const search = page.getByRole("textbox", { name: "Search transactions" });
+    await search.fill("pi_test");
+    await page.getByText("View details · pi_test").waitFor();
+    assert.equal(await page.getByText("View details · cs_1").count(), 0);
+    await search.fill("");
     await page.selectOption('select[aria-label="payment"]', "FAILED");
     await page.getByText("View details · cs_1").waitFor();
     assert.equal(await page.getByText("View details · pi_test").count(), 0);
     await page.selectOption('select[aria-label="payment"]', "PAID");
     await page.getByText("View details · pi_test").waitFor();
     await go("/dashboard/request-pickup");
+    await fits();
     await page.check("input[type=checkbox]");
     await page.fill("input[type=number]", "2");
     await page.fill("input[name=address]", "Test street");
@@ -138,9 +171,12 @@ export async function run() {
     await page.fill("input[type=date]", "2099-12-31");
     await page.selectOption("select[name=slot]", { index: 1 });
     await page.getByText("Review request", { exact: true }).click();
+    await fits();
     await page.getByText("Submit request", { exact: true }).click();
     await page.getByText("Pickup requested successfully.").waitFor();
     await fits();
+    await go("/operator/dashboard");
+    await page.waitForURL("**/403");
     await go("/admin/dashboard");
     await page.waitForURL("**/403");
     for (const [name, role] of [
@@ -155,6 +191,10 @@ export async function run() {
       await page.waitForURL("**/" + role + "/dashboard?welcome");
       await page.waitForSelector("table");
       await fits();
+      if (role === "operator") {
+        await go("/admin/dashboard");
+        await page.waitForURL("**/403");
+      }
       await go("/" + role + "/dashboard/profile");
       await fits();
       await go("/" + role + "/dashboard/notifications");

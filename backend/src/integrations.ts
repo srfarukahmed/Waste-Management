@@ -80,7 +80,7 @@ integrations.post("/api/assistant", express.json(), async (req, res) => {
     .parse(req.body.messages);
   const question = messages.at(-1)!.text;
   const localOnly =
-    /area|coverage|pickup|booking|price|cost|fee|rate|\bkg\b|এলাকা|পিকআপ|দাম|খরচ|কেজি|ঠিকানা/i.test(
+    /\b(?:areas?|coverage|pickups?|bookings?|prices?|costs?|fees?|rates?)\b|kg\b|এলাকা|পিকআপ|দাম|খরচ|কেজি|ঠিকানা/i.test(
       question,
     );
   const privateData = messages.some(({ text }) =>
@@ -128,8 +128,14 @@ integrations.post("/api/assistant", express.json(), async (req, res) => {
         signal: AbortSignal.timeout(12000),
       },
     );
-    const text = ((await result.json()) as any).candidates?.[0]?.content
-      ?.parts?.[0]?.text;
+    const text = ((await result.json()) as any).candidates?.[0]?.content?.parts
+      ?.filter(
+        (part: { thought?: boolean; text?: string }) =>
+          !part.thought && part.text,
+      )
+      .map((part: { text: string }) => part.text)
+      .join("")
+      .trim();
     check(result.ok && text, "Assistant unavailable", 503);
     res.json({ text, mode: "gemini" });
   } catch {

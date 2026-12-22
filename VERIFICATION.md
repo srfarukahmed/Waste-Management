@@ -1,49 +1,62 @@
-# Loopkind assignment audit
+# Loopkind requirements audit
 
-Source: Assignment-10_ CAT_0014.docx. References count nonempty Word paragraphs in document order, including table cells. The 744 paragraphs include headings, examples and the video link. They are not 744 independent features. The separate explanation video was not reviewed.
+This review uses the 745 lines supplied in the latest brief, including headings, examples and separators. The table groups related lines. Each row describes evidence for that group. A workflow check uses isolated MongoDB and controlled payment and model responses. Browser checks run in Edge. Chrome and sandbox entries refer to the deployed website.
 
-## Findings and fixes
+## Deployment notes
 
-- The payment table now filters and sorts individual attempts. A successful retry no longer hides a failed attempt. Transaction details expand independently of the link to the pickup.
-- The quote uses the same integer calculation and rounding as the API. The booking screen reports missing service areas or categories, and the submission sends just the required fields.
-- The timeline records each status transition once. Sorting updates retain their own notifications. Alerts have stable IDs, and approval and scheduling messages show the assignment or slot.
-- Demo images use the temporary MongoDB database. Demo admins can edit seeded categories and users can upload photos without a Cloudinary key. Persistent installations use Cloudinary. Existing profile photos can be retained on profile edits.
-- The footer has configurable sample contact values. Deactivation prompts for confirmation. The checkout return screen shows a warning if reconciliation fails.
-- Reserved error URLs redirect to custom views. The app also has a React error boundary. The catch-all still handles unknown paths in the client, so a custom error view does not guarantee an HTTP error status.
+- The selected gateway is Stripe in test mode. A BDT 120 sandbox checkout returned a verified payment and a delivered webhook with HTTP 200. Customer payments and admin revenue each increased once. The test pickup remains in the database and is marked as a sandbox exercise.
+- Google login returned to the original admin dashboard. Gemini answered a Bengali question after opt-in. No billing upgrade was requested. Local guidance remains available without consent.
+- The deployed image service uses MongoDB Atlas under the alternative allowed by section 8.4. Cloudinary is supported but inactive by the project owner's decision. The footer uses sample contacts and social links.
+- No real payment, physical collection or production load test was performed. Cancellation and replay were tested with simulated Stripe responses. The successful hosted payment preceded the cancellation update.
 
-## Requirement map
+## Coverage by source line
 
-“Tested” means the indicated path or assertion ran locally. “Reviewed” means code inspection. “Fixture” means a controlled provider response. No production account or live payment was used.
-
-| Word paragraphs | Feature | Verification |
-|---|---|---|
-| 2–8 | Exactly three roles | Tested customer signup, admin setup, privileged operator creation and role restrictions. |
-| 9–41 | Navbar, profile menu, public links and footer | Reviewed Public.tsx and Home. Sample business links retained by request. |
-| 42–62 | Customer-only registration, unique email, protected passwords, login | Tested email signup and sign-in with Better Auth. Reviewed email index and password policy. Google OAuth still needs a registered client. |
-| 63–80 | Redirects, JWT and ownership | Tested role landing pages, denied routes, invalid bearer, deactivation, logout revocation, and access by other customers and operators. |
-| 81–115 | Hero, active cards, benefits, five steps, recycling, two extras | Reviewed original truck banner, booking and services links, database catalog, coverage and FAQ. Checked home width at 390, 768 and 1280 px. |
-| 116–141 | Services and categories | Shared active MongoDB catalog with example items, rates, images, details and pickup links. Inactive category excluded in API test. |
-| 142–157 | Customer overview | Reviewed six scoped totals, charts and recent records. Tested paid amount and isolation from another customer. |
-| 158–198 | Pickup form, quote and creation | Browser booking and API multi-material request. Rejected stale prices, duplicate materials and inactive areas. Server stamps customer, request number, status and rate snapshots. |
-| 199–225 | Requests, cancellation and details | Reviewed filtering, date sort, timeline, collection notes and sorting. Tested cancellation before pickup and refusal after collection. |
-| 226–241 | Payment history and profile | Checked retry history and profile updates. Role submitted in a profile edit was ignored. |
-| 242–267 | Operator overview and assigned requests | Reviewed scoped summary, category and collection charts, request fields and search. Unassigned operator access denied. |
-| 268–304 | Scheduling, proof, weights and fee | Tested schedule, negative weight rejection, saved-price calculation and separate confirmation step. Arbitrary submitted fee ignored. |
-| 305–329 | Recycling | Tested balance, partial processing, center selection and completion guard. Validated the two processing states and totals. |
-| 330–348 | Admin summary and charts | Reviewed nine cards. Tested revenue, category, area, center, monthly and sorting aggregations. |
-| 349–369 | Category CRUD | Reviewed required images, example items, price and activity. Tested creation, image change, repricing and deactivation of used records. |
-| 370–390 | Operators | Tested creation, deactivation of used accounts and deletion of unused accounts. Reviewed edit, assignment details and statistics. |
-| 391–404 | Areas | Tested creation, activity changes, inactive area rejection and unused deletion. |
-| 405–430 | Admin request actions | Tested approval, reassignment, former operator denial, mandatory rejection reason and rejection. No request deletion endpoint. |
-| 431–516 | Full business workflow | Tested REQUESTED → APPROVED → SCHEDULED → COLLECTED → AWAITING_PAYMENT → PAID → COMPLETED. Separate cancellation and rejection cases. |
-| 517–574 | Stripe and separate statuses | Fixture with Stripe SDK signatures. Rejected invalid signature and amount, tested cancellation, retry, replay and an unverified success return. Declined cards retry inside Stripe Checkout. Live Stripe delivery is pending. |
-| 575–604 | Gemini assistant | Fixture tested multiple messages, active category context, invalid input, service failure and browser response. The prompt excludes collection records. Real answer quality remains unverified. |
-| 605–623 | Loading and error states | Reviewed skeleton, submission, upload, payment and chat states. Browser checks target custom unauthorized, denied, missing and server-error headings. |
-| 624–645 | Alerts and five upload contexts | Tested stored notifications, valid image decode, WebP retrieval, profile and category updates, malformed image and 5 MB limit. Reviewed optional waste, operator and proof inputs. Cloudinary remains unverified. |
-| 646–662 | Validation and responsiveness | Browser form constraints and backend Zod checks. Sampled mobile, tablet and desktop widths. No exhaustive real-device testing. |
-| 663–685 | Four challenges | Reviewed search, filters, date/name sorting and pagination. Tested JWT scope, reports, replay and quantity validation. Lists load scoped records and paginate client-side. |
-| 686–714 | Stack | Next.js App Router, TypeScript, Tailwind, DaisyUI, Motion, Recharts, Better Auth, Express, MongoDB, Mongoose, Stripe, Gemini and Cloudinary. Local Git initialized. GitHub publishing is pending. |
-| 715–744 | Design and dashboards | Reviewed shared CSS, responsive sidebar, cards, tables, charts, profile, destructive confirmations and notification links. No X logo used. |
+| Lines | Area | Evidence | Files | Finding |
+|---|---|---|---|---|
+| 1–8 | Roles | Workflow | auth.ts, operations.ts | Three roles only. Signup always creates a customer. An admin creates operators. Operators are scoped to their assigned work. |
+| 9–29 | Navigation | Browser + review | Public.tsx, lib.ts | Public links, logo, mobile menu, profile dropdown and sign-out use session state. Dashboard links use each role’s base path. |
+| 30–41 | Footer | Configured | Public.tsx | Dynamic category links and public policies are available. Contact and social destinations remain demo values by request. |
+| 42–56 | Registration | Workflow + Chrome | auth.ts, setup.ts, Public.tsx | Password signup, duplicate email rejection, field checks and Google sign-in. Existing password users can link a matching Google account from Profile. |
+| 57–62 | Role restrictions | Workflow | auth.ts, operations.ts, start.ts | Provisioning and update allowlists restrict role changes. The initial setup refuses to overwrite a prior account. |
+| 63–81 | Access control | Browser + workflow | page.tsx, auth.ts, lib.ts | Role landing pages, private redirects, wrong-role denial, signed JWT, active session, logout and resource isolation. |
+| 82–116 | Homepage | Browser + review | Public.tsx, AreaMap.tsx | Hero, database cards, benefits, five illustrated steps, awareness, area coverage and FAQ. Public links remain accessible before login. |
+| 117–126 | Services | Browser + review | Public.tsx, operations.ts | Service cards and pickup links use the same active material records as the catalog. |
+| 127–143 | Category details | Browser + workflow | Public.tsx, operations.ts | Images, descriptions, examples, rates and pickup action. Deactivated records leave the public catalog. |
+| 144–159 | Customer overview | Browser + workflow | Dashboard.tsx, report.ts | Personal summary, recent requests and status charts. Other customers cannot see the same records. |
+| 160–200 | Booking | Browser + workflow | Requests.tsx, operations.ts | Multi-material quotes and review. Submission checks active areas, prices and duplicate materials. Stores the request number, rates, quantities and initial states. |
+| 201–227 | Customer requests | Browser + workflow | Requests.tsx, operations.ts | Search, filter, date order, detail, timeline and recycling summary. Cancellation tested at each of the three early stages and refused after collection. |
+| 228–237 | Payments | Browser + sandbox | Requests.tsx, billing.ts | Each attempt has a detail row. Search by transaction ID isolates the matching attempt. Successful test payment persisted after reopening. |
+| 238–244 | Profile | Browser + workflow | Dashboard.tsx, operations.ts | Update name, phone and optional profile image without changing role or email. |
+| 245–258 | Operator overview | Browser + workflow | report.ts, Dashboard.tsx | Assigned, new, scheduled, collected and completed totals plus collection and material charts. |
+| 259–270 | Assigned requests | Browser + workflow | Requests.tsx, operations.ts | Operator filter on the server. Rows show customer, collection details, preferred date, estimated quantities and state. |
+| 271–295 | Scheduling and weighing | Workflow | Requests.tsx, operations.ts | Assigned operator schedules and records actual weight, collection time and optional proof and notes. Other operators are denied. |
+| 296–307 | Final price | Workflow | db.ts, operations.ts | Server uses measured weights and saved prices. The test changes catalog rates after booking and submits a false final amount that the server ignores. |
+| 308–333 | Recycling | Browser + workflow | Requests.tsx, operations.ts | Paid items only. Exact weight balance and active optional center required. Duplicate sorting and premature completion are rejected. |
+| 334–352 | Admin overview | Browser + workflow | report.ts, Dashboard.tsx | Summary cards and aggregation charts include revenue, material weights, location and processing totals. Month grouping uses Asia/Dhaka. |
+| 353–373 | Categories | Workflow + review | Dashboard.tsx, operations.ts | Create, inspect, edit, image and pricing controls. Unused records can be deleted. Referenced materials are deactivated. |
+| 374–394 | Operators | Workflow + review | Dashboard.tsx, operations.ts | Admin-managed accounts show assignments, completed count and weights. Removed used accounts become inactive. |
+| 395–408 | Service areas | Workflow + review | Dashboard.tsx, operations.ts | Create and edit city, name, description and status. Test refuses inactive areas and deletes an unused area. |
+| 409–435 | Admin requests | Browser + workflow | Requests.tsx, operations.ts | Search, status filters, approval, assignment, reassignment and rejection with reason. No request deletion endpoint. |
+| 436–521 | Complete lifecycle | Workflow | workflow.test.ts, operations.ts | An isolated two-material pickup advances from requested through paid and completed. Each main transition generates one customer notification. |
+| 522–541 | Stripe | Sandbox + workflow | billing.ts, workflow.test.ts | Stripe test checkout, signed webhook and server retrieval. Tests cover mismatched amount, cancellation, stale return, retry and repeated delivery. |
+| 542–570 | State model | Workflow | db.ts, operations.ts | Nine request states, four payment states and two processing states. Payment stays separate from request completion. |
+| 571–601 | Recycling assistant | Chrome + workflow | Common.tsx, integrations.ts, guide.ts | Optional adult Gemini chat with local fallback. The backend provides active categories and no personal records. Bengali and English checked. Model answers can vary. |
+| 602–613 | Loading | Review | loading.tsx, Common.tsx, page.tsx | Initial data, dashboards and tables share a loading state. Submission, upload, checkout and chat expose busy states. |
+| 614–620 | Error views | Browser | Public.tsx, error.tsx, next.config.mjs | Custom 401, 403, missing page and 500 views. Client-rendered views do not guarantee matching document HTTP status codes. |
+| 621–632 | Notifications | Workflow | db.ts, Dashboard.tsx | MongoDB notifications follow role and recipient. Tests check each main transition and isolation from another customer. |
+| 633–642 | Uploads | Configured | integrations.ts, Common.tsx | Render and Atlas serve re-encoded WebP files. Type, signature and size checks run on upload. Cloudinary remains available and was not exercised. |
+| 643–653 | Validation | Browser + workflow | Common.tsx, auth.ts, operations.ts | Client and server check fields, quantities, saved rates and recycling balance. Stripe validates card input. |
+| 654–660 | Responsive screens | Browser | ui.ts, style.css | Width checks at phone, tablet and desktop sizes in Edge. Coverage includes public and role-specific routes. |
+| 661–663 | Search and paging | Browser + review | Requests.tsx, Dashboard.tsx | Filter, search, sort and paginate scoped records. Pagination happens in the browser. |
+| 664–665 | JWT and ownership | Workflow | auth.ts, db.ts | Issuer, audience, expiration, current session and account status are checked. Data queries include the caller’s ownership scope. |
+| 666–676 | Aggregations | Workflow | report.ts | MongoDB groups actual collection, sales and recycling data by month, area, category, center and status. Tested a month boundary in Dhaka. |
+| 677–684 | Advanced validation | Workflow | billing.ts, db.ts, operations.ts | Unique transaction index, idempotency keys, verified amount, retry isolation, positive actual weights and balanced processing. |
+| 685–702 | Stack | Review | package.json, gateway.ts | Next App Router, TypeScript, DaisyUI, Tailwind, Motion, Better Auth, Express, MongoDB, Mongoose, Stripe, Gemini and Recharts. Render runs the gateway and logical services in one process. |
+| 703–706 | Payment options | Selected | billing.ts | Stripe is the chosen gateway. SSLCommerz is an alternative. Real charges are disabled. |
+| 707–714 | AI and tooling | Configured | integrations.ts, package.json | Gemini runs server-side. Zod and native form constraints handle validation. Cloudinary is optional in this deployment. Source is versioned on GitHub. |
+| 715–728 | Visual design | Review + browser | style.css, Dashboard.tsx, Public.tsx | Shared theme, cards, typography, imagery, icons and motion. No X link. Visual quality is a design judgment. |
+| 729–739 | Dashboard design | Browser + review | Dashboard.tsx, Requests.tsx | Responsive sidebar, charts, pagination, search, profile, notifications and confirmation prompts. |
+| 740–745 | Device coverage | Browser | ui.ts | Viewport checks cover representative screens. Physical devices and every browser combination were not tested. |
 
 ## Repeat the tests
 
@@ -60,9 +73,4 @@ Set-Location ../backend
 npm.cmd test
 ```
 
-Use a separate terminal for the normal demo. Rebuild without the test API_ORIGIN before serving production. The assistant failure test deliberately returns a 503 and may log a service error.
-
-## Outstanding release work
-
-Set Google, Gemini, Stripe and Cloudinary secrets in the backend. Test actual login callbacks, checkout and verification, provider errors and uploads on the hosted domain. Configure Atlas, Vercel and Render, and publish to the intended GitHub repository. No live resources were provisioned. The default Render blueprint runs the services in one process with round-robin HTTP routing. Independent service deployment and load testing remain separate checks. Pricing is USD and booking dates use UTC. Demo records disappear on restart.
-
+Use a separate terminal for the normal demo. Rebuild without the test API_ORIGIN before serving production.

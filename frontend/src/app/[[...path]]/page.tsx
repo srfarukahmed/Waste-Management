@@ -43,6 +43,7 @@ export default function Page() {
         if (result && /^\/dashboard\/requests\/[a-f0-9]{24}$/.test(path))
           await api(path.slice(10) + "/pay", {
             result,
+            cancelRef: new URLSearchParams(location.search).get("cancel_ref"),
             sessionId: new URLSearchParams(location.search).get("session_id"),
           }).catch(() =>
             warn(

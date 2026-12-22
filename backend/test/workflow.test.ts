@@ -30,6 +30,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   const { operations } = await import("../src/operations.js");
   const { createBilling } = await import("../src/billing.js");
   const fixture = new Stripe("sk_test_fixture");
+  let cancelRef = "";
   let session: any,
     attempts = 0;
   const keys = new Set<string>();
@@ -41,6 +42,9 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
       assert.equal(params.line_items[0].price_data.currency, "bdt");
       assert.ok(!keys.has(opts.idempotencyKey));
       keys.add(opts.idempotencyKey);
+      cancelRef =
+        new URL(params.cancel_url).searchParams.get("cancel_ref") || "";
+      assert.ok(cancelRef);
       session = {
         id: "cs_" + ++attempts,
         metadata: params.metadata,
@@ -156,6 +160,15 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     other = await login("other", true);
   assert.equal((await customer("me")).role, "customer");
   await request("dashboard", undefined, "", "", 401);
+  await request(
+    "register",
+    { ...account("invalid"), phone: "-------" },
+    "",
+    "",
+    400,
+  );
+  await request("register", { ...account("bad"), name: "  " }, "", "", 400);
+  await request("register", account("customer"), "", "", 422);
   await customer("manage/operators", account("hacker"), 403);
   const create = async (kind: string, v: any) =>
     admin("manage/" + kind, { active: "true", description: "Test", ...v });
@@ -211,7 +224,15 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   const path = "requests/" + id + "/";
   await other(path + "cancel", {}, 404);
   await customer(path + "assign", { operator }, 400);
+  await crew("manage/areas", {}, 403);
+  await crew("requests", booking, 403);
+  await customer(path + "reject", { reason: "no" }, 400);
   await admin(path + "assign", { operator });
+  assert.ok(
+    (await crew("dashboard")).alerts.some(
+      (a: any) => a.id === id && a.text.includes("APPROVED"),
+    ),
+  );
   await second(path + "schedule", { date, slot }, 404);
   await crew(path + "schedule", { date, slot });
   await create("categories", { ...a, active: "true", price: 9 });
@@ -227,11 +248,17 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   await customer(path + "pay", { amount: 1 });
   await customer(path + "pay", { result: "returned" });
   assert.equal((await Pickup.findById(id))!.payment, "PENDING");
-  await customer(path + "pay", { result: "cancelled", sessionId: session.id });
+  await customer(path + "pay", { result: "cancelled", sessionId: "stale" });
+  assert.equal((await Pickup.findById(id))!.payment, "PENDING");
+  const firstRef = cancelRef;
+  await customer(path + "pay", { result: "cancelled", cancelRef });
   assert.equal((await Pickup.findById(id))!.payment, "FAILED");
   await customer(path + "pay", {});
   await customer(path + "pay", {});
   assert.equal(attempts, 2);
+  assert.notEqual(cancelRef, firstRef);
+  await customer(path + "pay", { result: "cancelled", cancelRef: firstRef });
+  assert.equal((await Pickup.findById(id))!.payment, "PENDING");
   Object.assign(session, {
     payment_intent: "pi_test",
     status: "complete",
@@ -244,6 +271,13 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   await webhook(200);
   await webhook(200);
   await customer(path + "pay", {}, 400);
+  await create("centers", { ...data.centers[0], active: "false" });
+  await crew(
+    path + "process",
+    { item: a.id, recycled: 2, residual: 1, center: data.centers[0].id },
+    400,
+  );
+  await create("centers", { ...data.centers[0], active: "true" });
   await crew(path + "process", { item: a.id, recycled: 2, residual: 2 }, 400);
   await crew(path + "process", {
     item: a.id,
@@ -252,6 +286,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     center: data.centers[0].id,
   });
   await crew(path + "complete", {}, 400);
+  await crew(path + "process", { item: a.id, recycled: 2, residual: 1 }, 400);
   await crew(path + "process", { item: b.id, recycled: 2, residual: 0 });
   await crew(path + "complete", {});
   const end = await customer("dashboard");
@@ -272,13 +307,41 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   assert.equal(end.stats["Total paid"], 10);
   assert.equal((await admin("dashboard")).stats["Recycled (kg)"], 4);
   assert.equal((await other("dashboard")).requests.length, 0);
-  assert.ok(end.alerts.length >= 7);
+  for (const step of [
+    "REQUESTED",
+    "APPROVED",
+    "SCHEDULED",
+    "COLLECTED",
+    "AWAITING_PAYMENT",
+    "PAID",
+    "COMPLETED",
+  ])
+    assert.equal(
+      end.alerts.filter(
+        (a: any) => a.id === id && a.text.split(" ")[1] === step,
+      ).length,
+      1,
+    );
+  assert.equal((await other("dashboard")).alerts.length, 0);
   const another = await customer(
     "requests",
     { ...booking, items: [booking.items[1]] },
     201,
   );
   await customer("requests/" + another.id + "/cancel", {});
+  for (const stage of ["APPROVED", "SCHEDULED"]) {
+    const ticket = await customer(
+      "requests",
+      { ...booking, items: [booking.items[1]] },
+      201,
+    );
+    const base = "requests/" + ticket.id + "/";
+    await admin(base + "assign", { operator });
+    if (stage === "SCHEDULED") await crew(base + "schedule", { date, slot });
+    await customer(base + "cancel", {});
+    assert.equal((await Pickup.findById(ticket.id))!.status, "CANCELLED");
+    await admin(base + "assign", { operator }, 400);
+  }
   const rejected = await customer(
     "requests",
     { ...booking, items: [booking.items[1]] },
@@ -350,7 +413,12 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   }
   await request("auth/sign-out", {}, "", auth.cookie);
   await request("dashboard", undefined, token, "", 401);
+  await Pickup.updateOne(
+    { _id: id },
+    { $set: { paidAt: new Date("2025-12-31T18:15:00Z") } },
+  );
   const report = (await admin("dashboard")).charts;
+  assert.equal(report["Monthly revenue (৳)"][0].name, "2026-01");
   assert.deepEqual(
     report["Sorted waste (kg)"].map((x: any) => x.value),
     [4, 1],

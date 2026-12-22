@@ -48,9 +48,24 @@ export function Field({
           type={type}
           min={type === "date" ? today() : (min ?? 0.01)}
           max={type === "number" ? 100000 : undefined}
-          step={step ?? 0.01}
+          step={type === "number" ? (step ?? 0.01) : undefined}
+          maxLength={
+            type === "text"
+              ? optional
+                ? 1000
+                : 500
+              : type === "tel"
+                ? 20
+                : undefined
+          }
           minLength={type === "password" ? 8 : undefined}
-          pattern={type === "tel" ? "[+0-9 \\(\\)\\-]{7,20}" : undefined}
+          pattern={
+            type === "tel"
+              ? String.raw`(?=(?:\D*\d){7})[+0-9 \(\)\-]{7,20}`
+              : type === "text" && !optional
+                ? ".*\\S.*"
+                : undefined
+          }
         />
       )}
     </label>
@@ -123,6 +138,7 @@ export function Form({
       className="panel flowColumn"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (busy) return;
         if (e.currentTarget.querySelector("input[type=file]:disabled")) return;
         set(true);
         fail("");

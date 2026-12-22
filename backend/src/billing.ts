@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import Stripe from "stripe";
 import express from "express";
 import { protect, only } from "./auth.js";
@@ -47,7 +48,7 @@ export function createBilling(
         amount: r.final,
         at: new Date(),
         status: "FAILED",
-        method: "Stripe card",
+        method: "Stripe test card",
       });
       r.checkout = undefined;
       r.attempt++;
@@ -95,11 +96,15 @@ export function createBilling(
       check(r && r.final && r.payment !== "PAID", "Payment unavailable");
       const client = stripe(),
         back = origin + "/dashboard/requests/" + r.id;
+      // Stable across retries of the same Stripe idempotency key, distinct after expiry.
+      const cancelRef = createHmac("sha256", env("BETTER_AUTH_SECRET"))
+        .update("checkout-cancel:" + r.id + ":" + r.attempt)
+        .digest("base64url");
       if (r.checkout) {
         let s = await client.checkout.sessions.retrieve(r.checkout);
         if (
           req.body.result === "cancelled" &&
-          req.body.sessionId === s.id &&
+          (req.body.sessionId === s.id || req.body.cancelRef === cancelRef) &&
           s.status === "open"
         )
           s = await client.checkout.sessions.expire(s.id);
@@ -125,8 +130,7 @@ export function createBilling(
             },
           ],
           success_url: back + "?result=returned",
-          cancel_url:
-            back + "?result=cancelled&session_id={CHECKOUT_SESSION_ID}",
+          cancel_url: back + "?result=cancelled&cancel_ref=" + cancelRef,
         },
         { idempotencyKey: r.id + "-" + r.attempt },
       );

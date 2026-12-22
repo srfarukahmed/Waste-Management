@@ -27,6 +27,8 @@ export function Booking({ data }: { data: Data }) {
       submit={review ? "Submit request" : "Review request"}
       action={async (v) => {
         if (!items.length) throw Error("Select at least one material");
+        if (items.length > 50)
+          throw Error("Select up to 50 materials per request.");
         if (!review) {
           show(v);
           return;
@@ -90,7 +92,8 @@ export function Booking({ data }: { data: Data }) {
           />
           {items.map((x) => (
             <p key={x.id}>
-              {x.name} · {review[x.id]} kg × {money(x.price)}
+              {x.name} · {review[x.id]} kg × {money(x.price)}/kg{" "}
+              {review["n" + x.id]}
             </p>
           ))}
           <b>
@@ -205,6 +208,19 @@ export function Detail({
             </p>
           </article>
         ))}
+        {r.items.some((i) => i.processing === "PROCESSED") && (
+          <section aria-label="Recycling summary">
+            <h3>Recycling summary</h3>
+            <p>
+              {r.items.filter((i) => i.processing === "PROCESSED").length} of{" "}
+              {r.items.length} materials sorted ·{" "}
+              {r.items.reduce((n, i) => n + (i.recycled ?? 0), 0).toFixed(2)} kg
+              recyclable ·{" "}
+              {r.items.reduce((n, i) => n + (i.residual ?? 0), 0).toFixed(2)} kg
+              non-recyclable
+            </p>
+          </section>
+        )}
         <b>
           Estimate {money(r.estimated)} · Final fee {money(r.final)}
         </b>
@@ -356,30 +372,31 @@ export function List({
     [p, pay] = useState(""),
     [asc, sort] = useState(false),
     [page, go] = useState(0);
-  const items = rows
-    .filter(
-      (x) =>
-        (!s || x.status === s) &&
-        (payments || !p || x.payment === p) &&
-        [
-          x.number,
-          ...(payments ? x.transactions.map((t) => t.id) : []),
-          x.customer.name,
-          x.address,
-          x.area.name,
-          ...x.items.map((i) => i.name),
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(q.toLowerCase()),
-    )
-    .sort((a, b) => (asc ? 1 : -1) * a.createdAt.localeCompare(b.createdAt));
+  const needle = q.trim().toLowerCase();
+  const items = rows.filter(
+    (x) => (!s || x.status === s) && (payments || !p || x.payment === p),
+  );
   const list = items
     .flatMap((x) =>
       (payments
         ? x.transactions.filter((t) => !p || t.status === p)
         : [undefined]
       ).map((t) => ({ x, t })),
+    )
+    .filter(({ x, t }) =>
+      [
+        x.number,
+        t?.id,
+        x.customer.name,
+        x.operator?.name,
+        x.address,
+        x.area.name,
+        x.area.city,
+        ...x.items.map((i) => i.name),
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(needle),
     )
     .sort(
       (a, b) =>
@@ -416,7 +433,9 @@ export function List({
         </td>
         <td>
           <span className="badge">{label(x.status)}</span>{" "}
-          {t?.status || x.payment}
+          <span className="paymentBadge" data-state={t?.status || x.payment}>
+            {t?.status || x.payment}
+          </span>
         </td>
       </tr>
     ));
@@ -424,7 +443,10 @@ export function List({
     <section className="panel">
       <div className="row" onChange={() => go(0)}>
         <input
-          placeholder="Search requests"
+          aria-label={payments ? "Search transactions" : "Search requests"}
+          placeholder={
+            payments ? "Request or transaction ID" : "Search requests"
+          }
           value={q}
           onChange={(e) => search(e.target.value)}
         />
@@ -446,7 +468,15 @@ export function List({
             ))}
           </select>
         ))}
-        <button onClick={() => sort(!asc)}>{asc ? "Oldest" : "Newest"}</button>
+        <button
+          title={payments ? "Sort by transaction date" : "Sort by request date"}
+          onClick={() => {
+            go(0);
+            sort(!asc);
+          }}
+        >
+          {asc ? "Oldest" : "Newest"}
+        </button>
       </div>
       <table>
         <thead>
