@@ -31,14 +31,15 @@ export const auth = betterAuth({
       phone: { type: "string", required: false },
     },
   },
-  socialProviders: process.env.GOOGLE_CLIENT_ID
-    ? {
-        google: {
-          clientId: env("GOOGLE_CLIENT_ID"),
-          clientSecret: env("GOOGLE_CLIENT_SECRET"),
-        },
-      }
-    : {},
+  socialProviders:
+    process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+      ? {
+          google: {
+            clientId: env("GOOGLE_CLIENT_ID"),
+            clientSecret: env("GOOGLE_CLIENT_SECRET"),
+          },
+        }
+      : {},
   plugins: [
     jwt({
       jwt: {
@@ -75,7 +76,7 @@ export async function provision(input: unknown, role: "operator" | "admin") {
 export const identity = express();
 identity.all("/api/auth/*path", (req, res, next) => {
   if (
-    !/^\/api\/auth\/(sign-in\/(email|social)|callback\/google|get-session|sign-out|token|jwks)$/.test(
+    !/^\/api\/auth\/(sign-in\/(email|social)|callback\/google|get-session|sign-out|change-password|token|jwks)$/.test(
       req.path,
     )
   )

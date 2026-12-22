@@ -37,6 +37,13 @@ async function catalog(all = false) {
         .toArray()
     ).map(entry);
   return {
+    googleEnabled: Boolean(
+      process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
+    ),
+    stripeEnabled: Boolean(
+      process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_") &&
+      process.env.STRIPE_WEBHOOK_SECRET,
+    ),
     categories: await read("categories"),
     areas: await read("areas"),
     centers: await read("centers"),
@@ -154,7 +161,10 @@ async function active(kind: string, key: string) {
 }
 function schedule(v: any) {
   const date = z.iso.date().parse(v.date);
-  check(date >= new Date().toISOString().slice(0, 10), "Choose today or later");
+  check(
+    date >= new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10),
+    "Choose today or later",
+  );
   return {
     date,
     slot: z.enum(["08:00–11:00", "11:00–14:00", "14:00–17:00"]).parse(v.slot),
@@ -250,7 +260,7 @@ app.post("/api/requests/:id/:action", async (req, res) => {
       r.final = fee(r.items, "actual");
       check(
         r.final >= 0.5 && r.final <= 999999.99,
-        "Stripe requires a total between $0.50 and $999,999.99",
+        "The total must be between ৳0.50 and ৳999,999.99",
       );
       next = "COLLECTED";
       break;

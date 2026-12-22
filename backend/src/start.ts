@@ -2,6 +2,18 @@ import "dotenv/config";
 import { gateway, type Pools } from "./gateway.js";
 const mode = process.env.SERVICE || "all";
 const port = Number(process.env.PORT || 4000);
+// Single-use administrator provisioning. Never grant an existing account a new role.
+if (mode === "all" && process.env.INITIAL_ADMIN) {
+  const { users } = await import("./db.js");
+  const { provision } = await import("./auth.js");
+  if (!(await users.findOne({ role: "admin" }))) {
+    const candidate = JSON.parse(process.env.INITIAL_ADMIN);
+    if (await users.findOne({ email: candidate.email }))
+      console.warn("Administrator setup skipped: email already registered");
+    else await provision(candidate, "admin");
+  }
+  delete process.env.INITIAL_ADMIN;
+}
 const pools: Pools = {
   identity: [],
   operations: [],

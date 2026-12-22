@@ -94,7 +94,7 @@ export async function report(u: any) {
       ...(admin
         ? {
             "Monthly requests": r.monthly,
-            "Monthly revenue ($)": r.revenue,
+            "Monthly revenue (৳)": r.revenue,
             "Collections by area": r.area,
             "Center recovery (kg)": r.centers,
             "Sorted waste (kg)": [

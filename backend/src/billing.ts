@@ -4,7 +4,15 @@ import { protect, only } from "./auth.js";
 import { Pickup, env, check, errors, origin, units, id, save } from "./db.js";
 
 export function createBilling(
-  stripe = () => new Stripe(env("STRIPE_SECRET_KEY")),
+  stripe = () => {
+    check(
+      process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_") &&
+        process.env.STRIPE_WEBHOOK_SECRET,
+      "Stripe test checkout is not connected. You have not been charged.",
+      409,
+    );
+    return new Stripe(env("STRIPE_SECRET_KEY"));
+  },
 ) {
   const billing = express();
 
@@ -14,7 +22,8 @@ export function createBilling(
     check(
       s.metadata?.request === r.id &&
         s.metadata?.customer === r.customer.id &&
-        s.currency === "usd" &&
+        s.currency === r.currency &&
+        s.livemode !== true &&
         s.amount_total === units(r.final!) &&
         s.mode === "payment",
       "Checkout mismatch",
@@ -28,7 +37,7 @@ export function createBilling(
         amount: r.final,
         at: r.paidAt,
         status: "PAID",
-        method: "Stripe card",
+        method: "Stripe test card",
       });
       await save(r, "PAID");
     } else if (s.status === "expired") {
@@ -88,9 +97,15 @@ export function createBilling(
         back = origin + "/dashboard/requests/" + r.id;
       if (r.checkout) {
         let s = await client.checkout.sessions.retrieve(r.checkout);
-        if (req.body.result === "cancelled" && s.status === "open")
+        if (
+          req.body.result === "cancelled" &&
+          req.body.sessionId === s.id &&
+          s.status === "open"
+        )
           s = await client.checkout.sessions.expire(s.id);
         await reconcile(s);
+        if (s.status === "expired" && !req.body.result)
+          return res.json({ url: back + "?result=expired" });
         return res.json({ url: s.status === "open" ? s.url : back });
       }
       if (req.body.result) return res.json({ url: back });
@@ -104,13 +119,14 @@ export function createBilling(
               quantity: 1,
               price_data: {
                 unit_amount: units(r.final),
-                currency: "usd",
+                currency: r.currency,
                 product_data: { name: "Collection " + r.number },
               },
             },
           ],
           success_url: back + "?result=returned",
-          cancel_url: back + "?result=cancelled",
+          cancel_url:
+            back + "?result=cancelled&session_id={CHECKOUT_SESSION_ID}",
         },
         { idempotencyKey: r.id + "-" + r.attempt },
       );

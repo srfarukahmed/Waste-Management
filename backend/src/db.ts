@@ -60,6 +60,7 @@ const schema = new Schema(
     proof: String,
     reason: String,
     checkout: String,
+    currency: { type: String, default: "bdt" },
     attempt: { type: Number, default: 0 },
     paidAt: Date,
   },
@@ -91,14 +92,15 @@ export const phone = z
   .refine((x) => x.replace(/\D/g, "").length >= 7);
 export const optional = z.string().trim().max(1000).optional().default("");
 export const localImages =
-  process.env.DEMO_IMAGES === "1" && origin.startsWith("http://localhost:");
+  (process.env.DEMO_IMAGES === "1" && origin.startsWith("http://localhost:")) ||
+  process.env.IMAGE_STORAGE === "mongodb";
 export const photo = z
   .string()
   .url()
   .refine(
     (x) =>
       (localImages &&
-        x.startsWith(origin + "/api/demo-images/") &&
+        x.startsWith(origin + "/api/images/") &&
         id.safeParse(x.split("/").pop()).success) ||
       x.startsWith(
         "https://res.cloudinary.com/" +

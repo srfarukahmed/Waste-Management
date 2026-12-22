@@ -17,6 +17,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   });
   const app = "http://localhost:" + (process.env.TEST_WEB_PORT || 3000);
   Object.assign(process.env, {
+    GEMINI_API_KEY: "",
     APP_URL: app,
     DEMO_IMAGES: "1",
     CLOUDINARY_API_SECRET: "",
@@ -37,7 +38,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     "create",
     async (params: any, opts: any) => {
       assert.equal(params.line_items[0].price_data.unit_amount, 1000);
-      assert.equal(params.line_items[0].price_data.currency, "usd");
+      assert.equal(params.line_items[0].price_data.currency, "bdt");
       assert.ok(!keys.has(opts.idempotencyKey));
       keys.add(opts.idempotencyKey);
       session = {
@@ -45,7 +46,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
         metadata: params.metadata,
         mode: "payment",
         amount_total: 1000,
-        currency: "usd",
+        currency: "bdt",
         status: "open",
         payment_status: "unpaid",
         url: "https://checkout.example/" + attempts,
@@ -222,7 +223,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   await customer(path + "pay", { amount: 1 });
   await customer(path + "pay", { result: "returned" });
   assert.equal((await Pickup.findById(id))!.payment, "PENDING");
-  await customer(path + "pay", { result: "cancelled" });
+  await customer(path + "pay", { result: "cancelled", sessionId: session.id });
   assert.equal((await Pickup.findById(id))!.payment, "FAILED");
   await customer(path + "pay", {});
   await customer(path + "pay", {});
@@ -350,7 +351,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     report["Sorted waste (kg)"].map((x: any) => x.value),
     [4, 1],
   );
-  assert.equal(report["Monthly revenue ($)"][0].value, 10);
+  assert.equal(report["Monthly revenue (৳)"][0].value, 10);
   assert.equal(
     report["Center recovery (kg)"].find((x: any) => x.name === "Mill").value,
     2,
@@ -403,7 +404,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     { messages: [{ role: "user", text: "fail" }] },
     "",
     "",
-    503,
+    200,
   );
   assert.equal(
     (

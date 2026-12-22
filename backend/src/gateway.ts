@@ -13,7 +13,7 @@ export function gateway(pools: Pools) {
   app.set("trust proxy", 1);
   app.get("/health", (_, res) => res.json({ ok: true }));
   app.use(
-    ["/api/assistant", "/api/register", "/api/auth/sign-in"],
+    ["/api/upload", "/api/assistant", "/api/register", "/api/auth/sign-in"],
     rateLimit({ limit: 60, windowMs: 60000 }),
   );
   app.use((req, res) => {
@@ -27,7 +27,7 @@ export function gateway(pools: Pools) {
     const pool =
       req.path.startsWith("/api/auth/") || req.path === "/api/register"
         ? pools.identity
-        : req.path.startsWith("/api/demo-images/") ||
+        : req.path.startsWith("/api/images/") ||
             req.path === "/api/upload" ||
             req.path === "/api/assistant"
           ? pools.integrations
