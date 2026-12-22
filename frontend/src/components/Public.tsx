@@ -104,7 +104,7 @@ const info: Record<string, string[]> = {
   ],
   "/privacy": [
     "Privacy policy",
-    "We use your contact details, address and uploaded images to coordinate collections. Our hosting, authentication, payment and image providers process information needed for these services. Chat messages are sent to Google Gemini. Avoid sharing personal details in chat. Contact us to request access or deletion.",
+    "Google sign-in uses your Google account ID, name, email and profile picture to authenticate you and manage your Loopkind profile. We store account and pickup records in MongoDB Atlas. We use contact details, addresses and uploaded images to coordinate collections. Vercel and Render host the service. Stripe processes test payments. The area map loads from OpenStreetMap. Our built-in guide answers chat questions locally on our server unless Gemini is enabled, in which case Google processes the conversation. Keep personal information out of chat. For access or deletion requests, email srfarukahmed@gmail.com.",
   ],
   "/terms": [
     "Terms and conditions",
