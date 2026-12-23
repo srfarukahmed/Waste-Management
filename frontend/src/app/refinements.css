@@ -150,7 +150,7 @@
   color: var(--accent);
 }
 footer.siteFoot {
-  padding: clamp(36px, 5vw, 80px) 6% 74px;
+  padding: clamp(36px, 5vw, 80px) 6% 0;
   border-radius: 0;
   background:
     radial-gradient(ellipse at 8% 0%, #0d544c, transparent 52%),
@@ -202,9 +202,9 @@ footer.siteFoot {
 .footBase {
   justify-content: space-between;
   max-width: 1360px;
-  margin: 42px auto 0;
+  margin: 20px auto 0;
   border-top: 1px solid #ffffff30;
-  padding-top: 22px;
+  padding: 10px max(0px, 76px - 6vw) 10px 0;
   font-size: 13px;
 }
 .serviceMap {

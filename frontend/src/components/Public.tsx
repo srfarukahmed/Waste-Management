@@ -447,22 +447,32 @@ export function Public({
             <b>Contact us</b>
             <a href={"mailto:" + email}>{email}</a>
             <a href={"tel:" + dialNumber}>{phone}</a>
-            <a
-              href={
+            {[
+              [
+                "Facebook",
                 process.env.NEXT_PUBLIC_FACEBOOK_URL ||
-                "https://www.facebook.com/"
-              }
-            >
-              Facebook
-            </a>
-            <a
-              href={
-                process.env.NEXT_PUBLIC_INSTAGRAM_URL ||
-                "https://www.instagram.com/"
-              }
-            >
-              Instagram
-            </a>
+                  "https://www.facebook.com/farukahmed011/",
+              ],
+              [
+                "GitHub",
+                process.env.NEXT_PUBLIC_GITHUB_URL ||
+                  "https://github.com/srfarukahmed",
+              ],
+              [
+                "Website",
+                process.env.NEXT_PUBLIC_WEBSITE_URL ||
+                  "https://faruk-webcraft.vercel.app/",
+              ],
+            ].map(([label, href]) => (
+              <a
+                key={label}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {label}
+              </a>
+            ))}
           </div>
         </div>
         <div className="footBase">
