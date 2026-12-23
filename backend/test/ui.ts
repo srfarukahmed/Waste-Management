@@ -125,8 +125,20 @@ export async function run() {
       .getByRole("button", { name: "Toggle recycling assistant" })
       .click();
     await page.getByText("LoopKind Guide", { exact: true }).waitFor();
+    const options = page.getByRole("button", {
+      name: /Gemini & quick questions/,
+    });
+    const panel = page.locator("#chat-options");
+    assert.equal(await panel.isVisible(), false);
     for (const width of [320, 375, 768, 1280]) {
       await page.setViewportSize({ width, height: width < 500 ? 640 : 850 });
+      const compact = await page.locator(".assistantWindow").boundingBox();
+      await options.click();
+      assert.ok(await panel.isVisible());
+      assert.ok(
+        (await page.locator(".assistantWindow").boundingBox())!.height >
+          compact!.height,
+      );
       await checkWidth();
       assert.ok(
         await page
@@ -137,12 +149,24 @@ export async function run() {
               el.getBoundingClientRect().top >= 0,
           ),
       );
+      await options.click();
+      assert.equal(await panel.isVisible(), false);
     }
+    await options.press("Enter");
     await page.getByRole("checkbox", { name: /18.*Gemini/ }).check();
     await page.fill('input[name="text"]', "Paper");
+    await options.click();
+    assert.equal(
+      await page.locator('input[name="text"]').inputValue(),
+      "Paper",
+    );
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await page.getByText("Keep paper dry.").waitFor();
     await page.getByText("Gemini AI", { exact: true }).waitFor();
+    await options.click();
+    assert.ok(
+      await page.getByRole("checkbox", { name: /18.*Gemini/ }).isChecked(),
+    );
     await page.getByRole("checkbox", { name: /18.*Gemini/ }).uncheck();
     assert.equal(await page.getByText("Keep paper dry.").count(), 0);
     await go("/register");

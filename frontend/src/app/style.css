@@ -607,6 +607,41 @@ td a {
   margin-left: auto;
   border-radius: 16px 16px 4px 16px;
 }
+.chatOptionsToggle {
+  flex: none;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 0;
+  border-block: 1px solid #e1e7de;
+  background: white;
+  color: #215441;
+  font-size: 13px;
+  font-weight: 600;
+}
+.chatOptionsToggle:hover,
+.chatOptionsToggle:focus-visible {
+  background: #edf6e9;
+  color: #113e32;
+}
+.chatOptionsToggle span {
+  border-radius: 12px;
+  background: #dff5cb;
+  padding: 1px 7px;
+  font-size: 11px;
+}
+.chatOptionsToggle svg {
+  margin-left: auto;
+}
+.chatOptionsToggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+#chat-options {
+  overflow-y: auto;
+  max-height: 32dvh;
+}
 .assistantWindow .suggestions {
   margin: 12px 14px 0;
 }
@@ -644,13 +679,13 @@ td a {
   }
 }
 @media (max-height: 500px) {
-  .assistantWindow .suggestions,
   .botFooter {
     display: none;
   }
 }
 
 .geminiConsent {
+  text-transform: none;
   display: flex;
   align-items: flex-start;
   gap: 9px;

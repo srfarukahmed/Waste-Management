@@ -1,6 +1,6 @@
 import { useState, ReactNode } from "react";
 import { api, today } from "../lib";
-import { Recycle, MessageCircle, Send, X } from "lucide-react";
+import { ChevronDown, Recycle, MessageCircle, Send, X } from "lucide-react";
 export function Brand() {
   return (
     <a className="brand" href="/">
@@ -166,6 +166,7 @@ export function Form({
 }
 export function Chat() {
   const [open, toggle] = useState(false),
+    [optionsOpen, setOptionsOpen] = useState(false),
     [messages, set] = useState<{ role: string; text: string }[]>([]),
     [busy, wait] = useState(false),
     [err, fail] = useState(""),
@@ -255,31 +256,44 @@ export function Chat() {
             {busy && <span className="loading loading-dots" />}
             {err && <p role="alert">{err}</p>}
           </div>
-          <label className="geminiConsent">
-            <input
-              type="checkbox"
-              checked={gemini}
-              disabled={busy}
-              onChange={(e) => {
-                enableAI(e.target.checked);
-                setMode("");
-                set([]);
-                write("");
-                fail("");
-              }}
-            />
-            <span>
-              {bn
-                ? "আমি ১৮+। নতুন চ্যাটে Gemini চাই। Google চ্যাট পর্যালোচনা ও প্রশিক্ষণে ব্যবহার করতে পারে। ব্যক্তিগত তথ্য দেবেন না।"
-                : "I’m 18+ and want Gemini for a new chat. Google may review chats and use them for training. Don’t share personal data."}
-            </span>
-          </label>
-          <div className="suggestions">
-            {prompts.map((p) => (
-              <button key={p} disabled={busy} onClick={() => send(p)}>
-                {p}
-              </button>
-            ))}
+          <button
+            type="button"
+            className="chatOptionsToggle"
+            aria-expanded={optionsOpen}
+            aria-controls="chat-options"
+            onClick={() => setOptionsOpen(!optionsOpen)}
+          >
+            {bn ? "Gemini ও দ্রুত প্রশ্ন" : "Gemini & quick questions"}
+            {gemini && <span>{bn ? "চালু" : "On"}</span>}
+            <ChevronDown size={16} aria-hidden="true" />
+          </button>
+          <div id="chat-options" hidden={!optionsOpen}>
+            <label className="geminiConsent">
+              <input
+                type="checkbox"
+                checked={gemini}
+                disabled={busy}
+                onChange={(e) => {
+                  enableAI(e.target.checked);
+                  setMode("");
+                  set([]);
+                  write("");
+                  fail("");
+                }}
+              />
+              <span>
+                {bn
+                  ? "আমি ১৮+। নতুন চ্যাটে Gemini চাই। Google চ্যাট পর্যালোচনা ও প্রশিক্ষণে ব্যবহার করতে পারে। ব্যক্তিগত তথ্য দেবেন না।"
+                  : "I’m 18+ and want Gemini for a new chat. Google may review chats and use them for training. Don’t share personal data."}
+              </span>
+            </label>
+            <div className="suggestions">
+              {prompts.map((p) => (
+                <button key={p} disabled={busy} onClick={() => send(p)}>
+                  {p}
+                </button>
+              ))}
+            </div>
           </div>
           <form
             onSubmit={(e) => {
