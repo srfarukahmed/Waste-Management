@@ -133,6 +133,9 @@ export function Workspace({
             <span>Public site</span>
           </a>
         </nav>
+        <div className="railProfile">
+          <Profile user={user} />
+        </div>
       </div>
       <div>
         <div className="dashBar spread">

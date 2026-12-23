@@ -1,8 +1,16 @@
 import { useState } from "react";
-import { ArrowUpRight, ArrowDown, Recycle, Calculator } from "lucide-react";
+import {
+  ArrowUpRight,
+  ArrowDown,
+  Pause,
+  Play,
+  Recycle,
+  Calculator,
+} from "lucide-react";
 import { Data, money } from "../lib";
 
 export function Intro({ data, pickup }: { data: Data; pickup: string }) {
+  const [paused, pause] = useState(false);
   return (
     <>
       <section className="intro">
@@ -17,11 +25,11 @@ export function Intro({ data, pickup }: { data: Data; pickup: string }) {
           Waste pickup and
           <br />
           recycling for a<br />
-          <em>cleaner Dhaka.</em>
+          <em>cleaner Dhaka</em>
         </h1>
         <p>
-          Book a collection for your home or business. See the price per kilo
-          before you book and track what gets recycled.
+          Book a collection for your home or business, see the price per kilo
+          before you book and track what gets recycled
         </p>
         <div className="row">
           <a className="btn" href={pickup}>
@@ -46,13 +54,28 @@ export function Intro({ data, pickup }: { data: Data; pickup: string }) {
         </div>
       </section>
       {data.categories.length > 0 && (
-        <div className="materialStrip">
-          {data.categories.map((c) => (
-            <a key={c.id} href={"#" + c.id}>
-              <Recycle size={21} />
-              {c.name}
-            </a>
-          ))}
+        <div className="materialStrip" data-paused={paused}>
+          <div className="beltWindow">
+            <div className="belt">
+              {[0, 1].map((n) => (
+                <div className="beltGroup" aria-hidden={n === 1} key={n}>
+                  {data.categories.map((c) => (
+                    <a key={c.id} tabIndex={n === 1 ? -1 : 0} href={"#" + c.id}>
+                      <Recycle size={20} />
+                      {c.name}
+                    </a>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label={paused ? "Play categories" : "Pause categories"}
+            onClick={() => pause(!paused)}
+          >
+            {paused ? <Play size={16} /> : <Pause size={16} />}
+          </button>
         </div>
       )}
     </>
@@ -78,8 +101,8 @@ export function Estimate({ data, pickup }: { data: Data; pickup: string }) {
           pickup cost?
         </h2>
         <p>
-          Choose a material and enter its estimated weight. Your final fee is
-          based on the weight recorded at collection.
+          Choose a material and enter its estimated weight to preview the fee,
+          which is based on the weight recorded at collection
         </p>
         <a href={pickup}>
           Book a pickup <ArrowUpRight size={18} />
@@ -114,7 +137,7 @@ export function Estimate({ data, pickup }: { data: Data; pickup: string }) {
               <strong>{money(Number(kg) * item.price)}</strong>
             </>
           ) : (
-            "Enter 0.01 to 10,000 kg, with up to two decimal places."
+            "Enter 0.01 to 10,000 kg, with up to two decimal places"
           )}
         </output>
       </div>

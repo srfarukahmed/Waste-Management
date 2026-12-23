@@ -1,0 +1,335 @@
+.landing {
+  font-size: 15px;
+}
+.landing h3 {
+  font-size: 1.22rem;
+}
+.landing .materialStrip {
+  padding: 18px max(5%, 64px) 18px 0;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 12px;
+  background: linear-gradient(108deg, #091923, #073a35);
+}
+.beltWindow {
+  flex: 1;
+  overflow: hidden;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 4%,
+    #000 96%,
+    transparent
+  );
+}
+.belt,
+.beltGroup {
+  display: flex;
+  width: max-content;
+  align-items: center;
+}
+.belt {
+  animation: belt 42s linear infinite;
+}
+.beltGroup {
+  flex: none;
+  min-width: 100vw;
+  justify-content: space-around;
+}
+.beltGroup a {
+  padding: 6px clamp(20px, 2vw, 42px);
+  white-space: nowrap;
+}
+.beltGroup a:hover {
+  color: #74efc8;
+}
+.beltWindow:hover .belt,
+.materialStrip[data-paused="true"] .belt {
+  animation-play-state: paused;
+}
+.materialStrip button {
+  background: #ffffff0d;
+  border: 1px solid #ffffff47;
+  color: white;
+  border-radius: 50%;
+  padding: 9px;
+  flex: none;
+}
+.beltWindow:has(a:focus-visible) {
+  overflow: auto;
+  mask: none;
+}
+.beltWindow:has(a:focus-visible) .belt {
+  animation: none;
+}
+@keyframes belt {
+  to {
+    transform: translateX(-50%);
+  }
+}
+#materials article {
+  scroll-margin-top: 25px;
+  transition:
+    transform 0.3s,
+    border-color 0.3s,
+    box-shadow 0.3s;
+}
+#materials article:target,
+#materials article:hover,
+#materials article:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 12px 34px #0d78521a;
+}
+#materials .cover {
+  transition: transform 0.35s;
+}
+#materials article:hover .cover {
+  transform: scale(1.025);
+}
+#materials article .btn {
+  font-size: 14px;
+}
+.stepsGrid .panel {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  border-radius: 21px;
+  padding: 22px 19px 26px;
+  color: white;
+  background: linear-gradient(125deg, var(--from), var(--to), var(--from));
+  background-size: 180% 100%;
+  transition:
+    transform 0.35s,
+    background-position 0.7s;
+  --from: #075844;
+  --to: #098260;
+}
+.stepsGrid .panel:nth-child(2) {
+  --from: #11415e;
+  --to: #08748a;
+}
+.stepsGrid .panel:nth-child(3) {
+  --from: #30337a;
+  --to: #6254b8;
+}
+.stepsGrid .panel:nth-child(4) {
+  --from: #852e56;
+  --to: #ae4c49;
+}
+.stepsGrid .panel:nth-child(5) {
+  --from: #123c54;
+  --to: #0c7267;
+}
+.stepsGrid .panel:hover {
+  background-position: 100%;
+  transform: translateY(-6px);
+}
+.stepsGrid .panel svg {
+  color: white;
+  margin-bottom: 31px;
+}
+.stepsGrid .panel p {
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #ffffffea;
+}
+.stepsGrid .stepNo {
+  position: absolute;
+  right: 16px;
+  top: -12px;
+  font-size: 70px;
+  letter-spacing: -0.07em;
+  font-weight: 750;
+  color: #ffffff22;
+}
+.faqs summary {
+  font-size: clamp(16px, 1.3vw, 20px);
+}
+.faqs details[open] summary {
+  color: var(--accent);
+}
+footer.siteFoot {
+  padding: clamp(36px, 5vw, 80px) 6% 74px;
+  border-radius: 0;
+  background:
+    radial-gradient(ellipse at 8% 0%, #0d544c, transparent 52%),
+    radial-gradient(ellipse at 95% 120%, #173556, transparent 55%), #091724;
+  color: #d1e3e6;
+  font-size: 14px;
+}
+.footGrid {
+  display: grid;
+  grid-template-columns: 1.4fr 0.85fr 1fr 1.18fr;
+  gap: 4vw;
+  max-width: 1360px;
+  margin: auto;
+}
+.footGrid b {
+  font-size: 16px;
+  color: white;
+  margin-bottom: 7px;
+}
+.footGrid .flowColumn {
+  gap: 11px;
+}
+.siteFoot a:not(.brand) {
+  font-weight: 500;
+}
+.siteFoot a:hover {
+  color: #85f9d7;
+}
+.siteFoot .brand,
+.siteFoot .brand svg {
+  color: #85f9d7;
+}
+.footGrid p {
+  max-width: 30ch;
+  margin: 14px 0 22px;
+}
+.footAction,
+.footBase {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.footAction {
+  border: 1px solid #ffffff54;
+  padding: 10px 15px;
+  border-radius: 24px;
+  width: fit-content;
+}
+.footBase {
+  justify-content: space-between;
+  max-width: 1360px;
+  margin: 42px auto 0;
+  border-top: 1px solid #ffffff30;
+  padding-top: 22px;
+  font-size: 13px;
+}
+.serviceMap {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 16px;
+}
+.mapCanvas {
+  height: 340px;
+  width: 100%;
+  z-index: 0;
+}
+.compactMap .mapCanvas {
+  height: 205px;
+}
+.mapCredit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  background: #fffffff2;
+  padding: 2px 6px;
+  color: #174243;
+  font-size: 12px;
+  border-radius: 6px 0 0;
+}
+.serviceMap p {
+  position: absolute;
+  bottom: 24px;
+  left: 8px;
+  background: var(--surface);
+  padding: 8px;
+}
+.serviceMap .leaflet-control-zoom a {
+  color: #151d23;
+}
+.rail,
+.drawerOpen .rail {
+  display: flex;
+  flex-direction: column;
+}
+.rail nav {
+  padding-bottom: 26px;
+}
+.railProfile {
+  margin-top: auto;
+  border-top: 1px solid var(--rule);
+  padding: 16px 0;
+}
+.railProfile .accountMenu summary {
+  justify-content: space-between;
+}
+.railProfile .accountMenu .dropdown-content {
+  bottom: calc(100% + 6px);
+  top: auto;
+  left: 0;
+  width: 100%;
+}
+@media (min-width: 941px) {
+  .compact .railProfile summary span,
+  .compact .railProfile summary svg {
+    display: none;
+  }
+  .compact .railProfile summary {
+    padding: 4px;
+    width: 42px;
+    margin: auto;
+  }
+  .compact .railProfile .accountMenu .dropdown-content {
+    position: fixed;
+    left: 68px;
+    bottom: 18px;
+    width: 166px;
+  }
+}
+@media (max-width: 940px) {
+  .rail {
+    display: none;
+  }
+  .railProfile .accountMenu summary span {
+    display: block;
+  }
+  .footGrid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 34px;
+  }
+}
+@media (max-width: 640px) {
+  .footGrid {
+    grid-template-columns: 1fr 1fr;
+    gap: 26px 12px;
+  }
+  .footGrid > div:first-child,
+  .footGrid > div:last-child {
+    grid-column: 1/-1;
+  }
+  .stepsGrid .panel {
+    padding: 17px 14px;
+  }
+  .stepsGrid .panel h3 {
+    font-size: 17px;
+  }
+  .stepsGrid .panel p {
+    font-size: 13px;
+  }
+  .landing .materialStrip {
+    padding-right: 15px;
+  }
+  .mapCanvas {
+    height: 260px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .belt {
+    animation: none;
+  }
+  .beltWindow {
+    overflow: auto;
+  }
+  .beltGroup[aria-hidden="true"],
+  .materialStrip button {
+    display: none;
+  }
+  #materials article:hover .cover,
+  .stepsGrid .panel:hover {
+    transform: none;
+  }
+}

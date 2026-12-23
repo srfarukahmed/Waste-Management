@@ -196,7 +196,7 @@ export function Public({
   ];
   return (
     <>
-      <header>
+      <header id="top">
         <Brand />
         <nav className={open ? "expanded" : ""}>{links}</nav>
         <div className="row">
@@ -258,10 +258,17 @@ export function Public({
                       />
                     )}
                     <h3>{c.name}</h3>
-                    <p>{c.description}</p>
+                    <p>
+                      {index
+                        ? c.description
+                            .replace(/\.\s+/g, " · ")
+                            .replace(/\.$/, "")
+                        : c.description}
+                    </p>
                     <b>{money(c.price)} / kg</b>
                     <details open={!index}>
-                      <summary>Learn more</summary>Accepted items · {c.examples}
+                      <summary>Learn more</summary>Accepted items ·{" "}
+                      {c.examples?.replace(/\.$/, "")}
                     </details>
                     <a className="btn" href={pickup}>
                       Request Pickup
@@ -285,12 +292,12 @@ export function Public({
               <Estimate data={data} pickup={pickup} />
               <section className="mint">
                 <small>Why choose us?</small>
-                <h2>Know where it goes.</h2>
+                <h2>Know where it goes</h2>
                 <div className="cards">
                   {[
-                    "Plan around your day|Suggest a time and get a confirmed collection slot.",
-                    "Pay by weight|Your rate stays fixed from booking to checkout.",
-                    "See your impact|Review recyclable and residual weights after sorting.",
+                    "Plan around your day|Suggest a time and get a confirmed collection slot",
+                    "Pay by weight|Your rate stays fixed from booking to checkout",
+                    "See your impact|Review recyclable and residual weights after sorting",
                   ].map((t) => (
                     <div key={t}>
                       <h3>{t.split("|")[0]}</h3>
@@ -306,19 +313,30 @@ export function Public({
                   {[ClipboardList, CheckCheck, Truck, Wallet, Recycle].map(
                     (Icon, i) => (
                       <article key={i} className="panel">
-                        <Icon />
+                        <span className="stepNo">0{i + 1}</span>
+                        <Icon size={29} />
                         <h3>
-                          {i + 1}.{" "}
                           {
                             [
                               "Book a pickup",
                               "Get approval",
                               "Meet your crew",
                               "Pay the fee",
-                              "Track sorting & recycling",
+                              "Track recycling",
                             ][i]
                           }
                         </h3>
+                        <p>
+                          {
+                            [
+                              "Select materials and add a pickup address",
+                              "An admin reviews your request and assigns an operator",
+                              "Your operator confirms a time and weighs each material",
+                              "Check the final weight and pay through Stripe test checkout",
+                              "Review the recycled and residual quantities in your dashboard",
+                            ][i]
+                          }
+                        </p>
                       </article>
                     ),
                   )}
@@ -326,10 +344,10 @@ export function Public({
               </section>
               <section className="dark">
                 <small>Recycling awareness</small>
-                <h2>Keep it clean and dry.</h2>
+                <h2>Keep it clean and dry</h2>
                 <p>
                   Empty containers and separate wet materials from paper to
-                  reduce contamination and keep more resources in circulation.
+                  reduce contamination and keep more resources in circulation
                 </p>
               </section>
               <section id="areas">
@@ -340,24 +358,53 @@ export function Public({
               <section className="faqs">
                 <small>Before you book</small>
                 <h2>Common questions</h2>
-                <details>
-                  <summary>Can I cancel?</summary>Yes, until collection begins.
-                  Open My requests and choose Cancel.
-                </details>
-                <details>
-                  <summary>When do I pay?</summary>After weighing, open your
-                  request and select Pay Now.
-                </details>
-                <details>
-                  <summary>Can I combine materials?</summary>Yes. Select each
-                  material, estimate its weight and add a photo for each
-                  category in the same request.
-                </details>
-                <details>
-                  <summary>Where can I see my recycling results?</summary>Open
-                  your completed request to see the recycled and residual weight
-                  for each processed material.
-                </details>
+                {[
+                  [
+                    "Where do you collect?",
+                    "Check the service area map above for the currently available neighbourhoods in Dhaka",
+                  ],
+                  [
+                    "How can I check the price?",
+                    "Choose a material and enter its estimated weight in the pickup calculator",
+                  ],
+                  [
+                    "Can I combine materials?",
+                    "Yes, select multiple categories in one request and add a weight and photo for each",
+                  ],
+                  [
+                    "How should I prepare my pickup?",
+                    "Keep paper dry, empty containers and separate each material before your operator arrives",
+                  ],
+                  [
+                    "Can I choose a collection time?",
+                    "Select a preferred date and time slot when booking, then check the confirmed schedule in your dashboard",
+                  ],
+                  [
+                    "How do I track my request?",
+                    "Open Requests in your dashboard and select the request number to see its progress",
+                  ],
+                  [
+                    "Can I cancel?",
+                    "Open your request and choose Cancel while it is still eligible, before collection",
+                  ],
+                  [
+                    "When do I pay?",
+                    "After the operator confirms the measured weight, open the request and choose Pay Now",
+                  ],
+                  [
+                    "Is the checkout a real charge?",
+                    "This site uses Stripe test mode, so use a test card only and no real funds will move",
+                  ],
+                  [
+                    "Where can I see my recycling results?",
+                    "Open the completed request to see the recycled and residual weight of each material",
+                  ],
+                ].map(([q, a]) => (
+                  <details key={q} name="questions">
+                    <summary>{q}</summary>
+                    <p>{a}</p>
+                  </details>
+                ))}
               </section>
               <section className="finish">
                 <Recycle size={48} />
@@ -370,47 +417,57 @@ export function Public({
           )}{" "}
         </main>
       )}
-      <footer className="dark cards">
-        <div>
-          <Brand />
-          <p>
-            Doorstep pickup and recycling for homes and businesses across Dhaka.
-          </p>
-          © {new Date().getFullYear()} LoopKind
-        </div>
-        <div className="flowColumn">
-          {links}
-          <a href="/privacy">Privacy Policy</a>
-          <a href="/terms">Terms and Conditions</a>
-        </div>
-        <div className="flowColumn">
-          <b>Materials</b>
-          {data.categories.map((c) => (
-            <a key={c.id} href={"/waste-categories#" + c.id}>
-              {c.name}
+      <footer className="dark siteFoot">
+        <div className="footGrid">
+          <div>
+            <Brand />
+            <p>
+              Doorstep pickup and recycling for homes and businesses across
+              Dhaka
+            </p>
+            <a className="footAction" href={pickup}>
+              Request a pickup <ArrowUpRight size={17} />
             </a>
-          ))}
+          </div>
+          <div className="flowColumn">
+            <b>Explore</b>
+            {links}
+            <a href="/privacy">Privacy Policy</a>
+            <a href="/terms">Terms and Conditions</a>
+          </div>
+          <div className="flowColumn">
+            <b>Materials</b>
+            {data.categories.map((c) => (
+              <a key={c.id} href={"/waste-categories#" + c.id}>
+                {c.name}
+              </a>
+            ))}
+          </div>
+          <div className="flowColumn">
+            <b>Contact us</b>
+            <a href={"mailto:" + email}>{email}</a>
+            <a href={"tel:" + dialNumber}>{phone}</a>
+            <a
+              href={
+                process.env.NEXT_PUBLIC_FACEBOOK_URL ||
+                "https://www.facebook.com/"
+              }
+            >
+              Facebook
+            </a>
+            <a
+              href={
+                process.env.NEXT_PUBLIC_INSTAGRAM_URL ||
+                "https://www.instagram.com/"
+              }
+            >
+              Instagram
+            </a>
+          </div>
         </div>
-        <div className="flowColumn">
-          <b>Contact us</b>
-          <a href={"mailto:" + email}>{email}</a>
-          <a href={"tel:" + dialNumber}>{phone}</a>
-          <a
-            href={
-              process.env.NEXT_PUBLIC_FACEBOOK_URL ||
-              "https://www.facebook.com/"
-            }
-          >
-            Facebook
-          </a>
-          <a
-            href={
-              process.env.NEXT_PUBLIC_INSTAGRAM_URL ||
-              "https://www.instagram.com/"
-            }
-          >
-            Instagram
-          </a>
+        <div className="footBase">
+          <span>© {new Date().getFullYear()} LoopKind</span>
+          <a href="#top">Back to top ↑</a>
         </div>
       </footer>
     </>

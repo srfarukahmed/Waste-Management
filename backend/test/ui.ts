@@ -84,6 +84,16 @@ export async function run() {
       "tel:" + dial,
     );
     await page.screenshot({ path: "../home.png", animations: "disabled" });
+    assert.equal(await page.locator(".faqs details").count(), 10);
+    await page.getByLabel("Pause categories").click();
+    assert.equal(
+      await page
+        .locator(".belt")
+        .evaluate((el) => getComputedStyle(el).animationPlayState),
+      "paused",
+    );
+    await page.getByLabel("Play categories").click();
+    await page.evaluate(() => scrollTo(0, 0));
     const toggleTheme = page.getByLabel("Toggle light and dark theme");
     await toggleTheme.click();
     const theme = await page.locator("html").getAttribute("data-theme");
@@ -109,7 +119,7 @@ export async function run() {
       .context()
       .setGeolocation({ latitude: 23.7465, longitude: 90.376 });
     await page.getByRole("button", { name: "Use my location" }).click();
-    await page.locator('iframe[title="Your approximate location"]').waitFor();
+    await page.locator('[aria-label="Your approximate location"]').waitFor();
     await page.getByRole("button", { name: "Show area centre" }).click();
     // Simulate a denial separately from the previously granted browser permission.
     await page.evaluate(() => {
@@ -248,6 +258,9 @@ export async function run() {
     await page.screenshot({ path: "../dashboard.png" });
     await page.getByLabel("Open navigation").click();
     await page.waitForSelector(".rail nav");
+    await page.locator(".railProfile summary").click();
+    await page.locator(".railProfile a").waitFor();
+    await page.locator(".railProfile button").waitFor();
     await page.getByLabel("Close navigation").click();
     await page.locator(".spread summary").click();
     assert.equal(await page.getByRole("link", { name: "Settings" }).count(), 0);

@@ -157,7 +157,7 @@ footer .brand svg {
   box-shadow: 0 0 0 4px #1fd58e20;
 }
 .intro h1 {
-  font-size: clamp(2rem, 7.45vw, 114px);
+  font-size: clamp(2rem, 6.45vw, 98px);
   letter-spacing: -0.065em;
   line-height: 0.975;
   margin: 26px 0;
@@ -173,7 +173,7 @@ footer .brand svg {
   background-image: linear-gradient(110deg, #53ebb7, #60dbff, #c7b1ff);
 }
 .intro p {
-  font-size: clamp(16px, 1.48vw, 22px);
+  font-size: clamp(15px, 1.28vw, 19px);
   letter-spacing: -0.015em;
   color: var(--sub);
   max-width: min(53%, 560px);
@@ -214,9 +214,9 @@ footer .brand svg {
 }
 .orbit {
   position: absolute;
-  right: 1.5%;
-  top: 17%;
-  width: 33%;
+  right: 5%;
+  top: 18%;
+  width: 28.5%;
   aspect-ratio: 1;
   border: 1px solid #07978644;
   border-radius: 100%;
@@ -256,14 +256,14 @@ footer .brand svg {
   color: white;
 }
 .materialStrip a {
-  font-size: clamp(14px, 1.5vw, 24px);
+  font-size: clamp(14px, 1.28vw, 19px);
   letter-spacing: -0.035em;
 }
 .materialStrip svg {
   color: #63eac0;
 }
 .landing h2 {
-  font-size: clamp(2.2rem, 4.4vw, 4.6rem);
+  font-size: clamp(2rem, 3.75vw, 3.8rem);
   margin: 16px 0 36px;
 }
 .landing .cards,
@@ -527,7 +527,7 @@ footer .brand svg {
     background: transparent;
   }
   .intro h1 {
-    font-size: 10.2vw;
+    font-size: 9.2vw;
   }
   .intro p {
     max-width: 100%;
