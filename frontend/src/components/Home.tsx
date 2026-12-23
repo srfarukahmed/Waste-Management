@@ -1,0 +1,123 @@
+import { useState } from "react";
+import { ArrowUpRight, ArrowDown, Recycle, Calculator } from "lucide-react";
+import { Data, money } from "../lib";
+
+export function Intro({ data, pickup }: { data: Data; pickup: string }) {
+  return (
+    <>
+      <section className="intro">
+        <div className="orbit" aria-hidden="true">
+          <Recycle strokeWidth={1.35} />
+        </div>
+        <small>
+          <i />
+          Doorstep collection · Dhaka
+        </small>
+        <h1>
+          Waste pickup and
+          <br />
+          recycling for a<br />
+          <em>cleaner Dhaka.</em>
+        </h1>
+        <p>
+          Book a collection for your home or business. See the price per kilo
+          before you book and track what gets recycled.
+        </p>
+        <div className="row">
+          <a className="btn" href={pickup}>
+            Request Waste Pickup <ArrowUpRight size={19} />
+          </a>
+          <a href="#estimate" className="btn outline">
+            Estimate cost <ArrowDown size={17} />
+          </a>
+        </div>
+        <div className="facts">
+          <a href="#materials">
+            {data.categories.length} material{" "}
+            {data.categories.length === 1 ? "category" : "categories"}
+          </a>
+          <a href="#areas">
+            {data.areas.length} pickup{" "}
+            {data.areas.length === 1 ? "area" : "areas"}
+          </a>
+          <a href="/services">
+            Explore Services <ArrowUpRight size={15} />
+          </a>
+        </div>
+      </section>
+      {data.categories.length > 0 && (
+        <div className="materialStrip">
+          {data.categories.map((c) => (
+            <a key={c.id} href={"#" + c.id}>
+              <Recycle size={21} />
+              {c.name}
+            </a>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+export function Estimate({ data, pickup }: { data: Data; pickup: string }) {
+  const [id, select] = useState(""),
+    [kg, update] = useState("5");
+  const item = data.categories.find((c) => c.id === id) ?? data.categories[0];
+  if (!item) return null;
+  const valid =
+    Number(kg) > 0 && Number(kg) <= 10000 && /^\d+(\.\d{1,2})?$/.test(kg);
+  return (
+    <section className="estimate" id="estimate">
+      <div>
+        <small>
+          <Calculator size={17} />
+          Pickup calculator
+        </small>
+        <h2>
+          What will your
+          <br />
+          pickup cost?
+        </h2>
+        <p>
+          Choose a material and enter its estimated weight. Your final fee is
+          based on the weight recorded at collection.
+        </p>
+        <a href={pickup}>
+          Book a pickup <ArrowUpRight size={18} />
+        </a>
+      </div>
+      <div className="panel flowColumn">
+        <label>
+          Material
+          <select value={item.id} onChange={(e) => select(e.target.value)}>
+            {data.categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} · {money(c.price)}/kg
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Estimated weight (kg)
+          <input
+            type="number"
+            min="0.01"
+            max="10000"
+            step=".01"
+            value={kg}
+            onChange={(e) => update(e.target.value)}
+          />
+        </label>
+        <output aria-live="polite">
+          {valid ? (
+            <>
+              <span>Estimated fee</span>
+              <strong>{money(Number(kg) * item.price)}</strong>
+            </>
+          ) : (
+            "Enter 0.01 to 10,000 kg, with up to two decimal places."
+          )}
+        </output>
+      </div>
+    </section>
+  );
+}

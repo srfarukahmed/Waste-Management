@@ -1,6 +1,7 @@
+import { Theme } from "./Theme";
 import { AreaMap } from "./AreaMap";
 import { useState, useEffect, useRef } from "react";
-import { motion } from "motion/react";
+import { Intro, Estimate } from "./Home";
 import {
   ClipboardList,
   CheckCheck,
@@ -11,7 +12,6 @@ import {
   Menu,
   ChevronDown,
   UserRound,
-  Settings,
   LogOut,
 } from "lucide-react";
 import { api, Data, home, money, Person } from "../lib";
@@ -80,10 +80,7 @@ export function Profile({ user }: { user: Person }) {
           <UserRound size={17} />
           Profile
         </a>
-        <a href={profile + "#settings"}>
-          <Settings size={17} />
-          Settings
-        </a>
+
         <button
           onClick={async () => {
             await api("/auth/sign-out", {}, false);
@@ -203,6 +200,7 @@ export function Public({
         <Brand />
         <nav className={open ? "expanded" : ""}>{links}</nav>
         <div className="row">
+          <Theme />
           {user ? (
             <>
               <a href={home(user.role)}>Dashboard</a>
@@ -228,41 +226,10 @@ export function Public({
       {auth ? (
         <Login google={data.googleEnabled} register={path === "/register"} />
       ) : (
-        <main>
-          {index && (
-            <motion.section
-              initial={{ y: 12 }}
-              animate={{ y: 0 }}
-              className="heroBox"
-            >
-              <div>
-                <small>● &nbsp; Doorstep collection · Dhaka</small>
-                <h1>
-                  Less waste.
-                  <br />
-                  <em>More life.</em>
-                </h1>
-                <p>
-                  Book a pickup for your home or business, see your costs
-                  upfront and follow every kilo through recycling.
-                </p>
-                <div className="row">
-                  <a className="btn" href={pickup}>
-                    Request Waste Pickup <ArrowUpRight size={18} />
-                  </a>
-                  <a className="btn outline" href="/services">
-                    Explore Services
-                  </a>
-                </div>
-              </div>
-              <img
-                alt="Recycling truck collecting neighborhood waste"
-                src="/pickup.svg"
-              />
-            </motion.section>
-          )}
+        <main className={index ? "landing" : "publicPage"}>
+          {index && <Intro data={data} pickup={pickup} />}
           {index || services || path === "/waste-categories" ? (
-            <section>
+            <section id="materials">
               <small>Collection guide</small>
               <h2>{services ? "Our services" : "Waste categories"}</h2>
               {services && (
@@ -274,7 +241,12 @@ export function Public({
               <div className="cards">
                 {data.categories.map((c) => (
                   <article key={c.id} id={c.id} className="panel flowColumn">
-                    <img className="cover" src={c.image} alt={c.name} />
+                    <img
+                      loading="lazy"
+                      className="cover"
+                      src={c.image}
+                      alt={c.name}
+                    />
                     <h3>{c.name}</h3>
                     <p>{c.description}</p>
                     <b>{money(c.price)} / kg</b>
@@ -300,6 +272,7 @@ export function Public({
           )}
           {index && (
             <>
+              <Estimate data={data} pickup={pickup} />
               <section className="mint">
                 <small>Why choose us?</small>
                 <h2>Know where it goes.</h2>
@@ -317,6 +290,7 @@ export function Public({
                 </div>
               </section>
               <section>
+                <small>From request to recycling</small>
                 <h2>How it works</h2>
                 <div className="stepsGrid">
                   {[ClipboardList, CheckCheck, Truck, Wallet, Recycle].map(
@@ -348,11 +322,13 @@ export function Public({
                   reduce contamination and keep more resources in circulation.
                 </p>
               </section>
-              <section>
+              <section id="areas">
+                <small>Service coverage</small>
                 <h2>Where we collect</h2>
                 <AreaMap areas={data.areas} />
               </section>
-              <section>
+              <section className="faqs">
+                <small>Before you book</small>
                 <h2>Common questions</h2>
                 <details>
                   <summary>Can I cancel?</summary>Yes, until collection begins.
@@ -362,9 +338,26 @@ export function Public({
                   <summary>When do I pay?</summary>After weighing, open your
                   request and select Pay Now.
                 </details>
+                <details>
+                  <summary>Can I combine materials?</summary>Yes. Select each
+                  material, estimate its weight and add a photo for each
+                  category in the same request.
+                </details>
+                <details>
+                  <summary>Where can I see my recycling results?</summary>Open
+                  your completed request to see the recycled and residual weight
+                  for each processed material.
+                </details>
+              </section>
+              <section className="finish">
+                <Recycle size={48} />
+                <h2>Ready for your next pickup?</h2>
+                <a className="btn" href={pickup}>
+                  Request Waste Pickup <ArrowUpRight size={19} />
+                </a>
               </section>
             </>
-          )}
+          )}{" "}
         </main>
       )}
       <footer className="dark cards">

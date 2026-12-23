@@ -83,7 +83,50 @@ export async function run() {
       await footer.getByText(phone, { exact: true }).getAttribute("href"),
       "tel:" + dial,
     );
-    await page.screenshot({ path: "../home.png" });
+    await page.screenshot({ path: "../home.png", animations: "disabled" });
+    const toggleTheme = page.getByLabel("Toggle light and dark theme");
+    await toggleTheme.click();
+    const theme = await page.locator("html").getAttribute("data-theme");
+    let catalogCalls = 0;
+    page.on("request", (req) => {
+      if (req.url().endsWith("/api/catalog")) catalogCalls++;
+    });
+    await page.reload();
+    await page.waitForSelector(".intro");
+    assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
+    assert.equal(catalogCalls, 0);
+    await page.screenshot({ path: "../night.png", animations: "disabled" });
+    await toggleTheme.click();
+    await fits();
+    const estimate = page.locator("#estimate");
+    const before = await estimate.locator("output").innerText();
+    await estimate.locator("input").fill("9");
+    assert.notEqual(await estimate.locator("output").innerText(), before);
+    await page.context().grantPermissions(["geolocation"], {
+      origin: "http://localhost:" + port,
+    });
+    await page
+      .context()
+      .setGeolocation({ latitude: 23.7465, longitude: 90.376 });
+    await page.getByRole("button", { name: "Use my location" }).click();
+    await page.locator('iframe[title="Your approximate location"]').waitFor();
+    await page.getByRole("button", { name: "Show area centre" }).click();
+    // Simulate a denial separately from the previously granted browser permission.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.geolocation, "getCurrentPosition", {
+        value(_success: unknown, deny: PositionErrorCallback) {
+          deny({ code: 1 } as GeolocationPositionError);
+        },
+      });
+    });
+    await page.getByRole("button", { name: "Use my location" }).click();
+    await page.getByText(/Location permission denied/).waitFor();
+    await page.locator(".areaPicker button").first().click();
+    assert.equal(await page.getByText(/Location permission denied/).count(),0);
+    await page.context().clearPermissions();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: "../mobilehome.png" });
     for (const width of [390, 768, 1280]) {
       await page.setViewportSize({ width, height: 850 });
       await checkWidth();
@@ -207,8 +250,9 @@ export async function run() {
     await page.waitForSelector(".rail nav");
     await page.getByLabel("Close navigation").click();
     await page.locator(".spread summary").click();
-    await page.getByRole("link", { name: "Settings" }).click();
-    await page.waitForURL("**/dashboard/profile#settings");
+    assert.equal(await page.getByRole("link", { name: "Settings" }).count(), 0);
+    await page.getByRole("link", { name: "Profile", exact: true }).click();
+    await page.waitForURL("**/dashboard/profile");
     await page.waitForSelector("#settings input[name=currentPassword]");
     await page.getByLabel("Search workspace").fill("payments");
     await page.locator(".results a").first().click();
@@ -268,6 +312,10 @@ export async function run() {
         await go("/admin/dashboard");
         await page.waitForSelector(".materials .recharts-surface");
         await page.screenshot({ path: "../desktop.png" });
+        await toggleTheme.click();
+        await fits();
+        await page.screenshot({ path: "../darkDash.png" });
+        await toggleTheme.click();
         await page.getByLabel("Toggle sidebar").click();
         await page.locator(".workspace.compact").waitFor();
         await page.getByLabel("Activity report").selectOption("Request status");

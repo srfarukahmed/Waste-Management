@@ -4,35 +4,11 @@ body {
 header {
   letter-spacing: -0.025em;
 }
-.heroBox {
-  background:
-    radial-gradient(ellipse at 84% 40%, #b4f3dc, transparent 48%),
-    radial-gradient(ellipse at 40% 100%, #dfecff, transparent 60%), #f4f3ee;
-  color: #14141a;
-  min-height: min(75vh, 770px);
-  border: 1px solid #1015200a;
-}
-.heroBox h1 {
-  line-height: 0.96;
-  font-size: clamp(3rem, 7.2vw, 7.4rem);
-  letter-spacing: -0.065em;
-}
-.heroBox em {
-  font: inherit;
-  background: linear-gradient(105deg, #047951, #00907d, #3564ad);
-  background-clip: text;
-  color: transparent;
-}
-.heroBox small {
-  letter-spacing: 0.09em;
-}
-header .btn,
-.heroBox .btn:not(.outline) {
+header .btn {
   background: #16191f;
   color: white;
 }
-header .btn:hover,
-.heroBox .btn:hover {
+header .btn:hover {
   background: #047654;
   color: white;
   transform: translateY(-2px);

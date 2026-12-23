@@ -1,7 +1,10 @@
+import { Recycle } from "lucide-react";
 export default function Loading() {
   return (
-    <main>
-      <div className="skeleton h-64" />
+    <main className="brandLoader" role="status">
+      <Recycle size={48} aria-hidden="true" />
+      <strong>LoopKind</strong>
+      <span>Loading…</span>
     </main>
   );
 }

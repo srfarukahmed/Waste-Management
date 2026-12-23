@@ -159,7 +159,11 @@ export function Form({
       {children}
       {error && <p role="alert">{error}</p>}
       <button disabled={busy}>
-        {busy ? <span className="loading loading-spinner" /> : submit}
+        {busy ? (
+          <Recycle className="busyMark" aria-label="Loading" size={20} />
+        ) : (
+          submit
+        )}
       </button>
     </form>
   );

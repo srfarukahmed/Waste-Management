@@ -1,3 +1,4 @@
+import { Theme } from "./Theme";
 import { useState, type ReactNode } from "react";
 import {
   Bell,
@@ -199,6 +200,7 @@ export function Workspace({
             <Bell size={22} />
             {data.alerts.length > 0 && <i />}
           </a>
+          <Theme />
           <Profile user={user} />
         </div>
         <main className="flowColumn">{children}</main>

@@ -111,21 +111,10 @@ main > section {
   margin: 0 auto 38px;
   padding: clamp(16px, 4vw, 58px);
 }
-.heroBox,
 .mint,
 .dark {
   border-radius: 36px;
   background: #e8f4da;
-}
-.heroBox {
-  display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  align-items: center;
-  background: linear-gradient(112deg, #edf6df, #def0c6);
-  padding-block: 3.6vw;
-}
-.heroBox img {
-  width: 100%;
 }
 small {
   font-size: 0.76rem;
@@ -163,12 +152,7 @@ p {
   margin: 8px 0 18px;
   max-width: 65ch;
 }
-.heroBox p {
-  max-width: 43ch;
-  font-size: 1.13rem;
-  color: #406056;
-  margin-bottom: 32px;
-}
+
 .cards,
 .stepsGrid {
   display: grid;
@@ -417,14 +401,6 @@ td a {
   }
 }
 @media (max-width: 700px) {
-  .heroBox {
-    grid-template-columns: 1fr;
-    padding: 28px 20px;
-  }
-  .heroBox img {
-    max-width: 350px;
-    margin: auto;
-  }
   header {
     flex-wrap: wrap;
     gap: 8px;

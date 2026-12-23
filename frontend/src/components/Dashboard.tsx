@@ -277,7 +277,7 @@ export function Dashboard({
               if (node && location.hash === "#settings") node.scrollIntoView();
             }}
           >
-            <h3>Settings</h3>
+            <h3>Sign-in &amp; security</h3>
             {data.googleEnabled && (
               <Form
                 submit="Connect Google"

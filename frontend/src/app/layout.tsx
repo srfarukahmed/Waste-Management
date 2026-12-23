@@ -1,5 +1,6 @@
 import "./style.css";
 import "./workspace.css";
+import "./design.css";
 
 export const metadata = {
   title: "LoopKind • Collection & recycling",
@@ -7,7 +8,14 @@ export const metadata = {
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="light">
+    <html lang="en" data-theme="light" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{const t=localStorage.getItem("loopkind:theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.dataset.theme="dark"}catch{}`,
+          }}
+        />
+      </head>
       <body>{children}</body>
     </html>
   );

@@ -18,7 +18,6 @@ import {
   Truck,
   CalendarDays,
   Recycle,
-  Leaf,
   Trash2,
 } from "lucide-react";
 import { Data, money } from "../lib";
@@ -196,7 +195,7 @@ export function Overview({ data }: { data: Data }) {
             : "No processed waste yet"}
           <div className="totals">
             <div>
-              <Leaf size={18} />
+              <Recycle size={18} />
               <strong>{format(recycled)} kg</strong>Recycled
             </div>
             <div>

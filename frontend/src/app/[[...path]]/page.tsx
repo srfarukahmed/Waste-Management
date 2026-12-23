@@ -5,6 +5,7 @@ import { api, Data, home, Person } from "../../lib";
 import { Public } from "../../components/Public";
 import { Dashboard } from "../../components/Dashboard";
 import { Chat } from "../../components/Common";
+import { cachedCatalog, refreshCatalog } from "../../catalog";
 import Loading from "../loading";
 export default function Page() {
   const path = usePathname(),
@@ -16,15 +17,28 @@ export default function Page() {
   const awaitingApi = process.env.NEXT_PUBLIC_AWAITING_API === "true";
   useEffect(() => {
     if (awaitingApi) return;
+    let active = true;
     (async () => {
       try {
         if (location.search.includes("pickup=1"))
           sessionStorage.setItem("pickup", "1");
+        const cached =
+          !locked && !["/login", "/welcome", "/register"].includes(path)
+            ? cachedCatalog()
+            : undefined;
+        if (cached) set(cached.data);
+        const catalog = locked
+          ? null
+          : cached?.fresh
+            ? cached.data
+            : refreshCatalog().catch(() => null);
         const session = await fetch("/api/auth/get-session", {
           cache: "no-store",
         }).then((r) => (r.ok ? r.json() : null));
+        if (!active) return;
         if (session?.user) {
           const me: Person = await api("/me");
+          if (!active) return;
           login(me);
           if (["/login", "/register", "/welcome"].includes(path)) {
             const pickup = sessionStorage.getItem("pickup");
@@ -50,11 +64,12 @@ export default function Page() {
               "Checkout could not be verified. Check the payment status before retrying.",
             ),
           );
-        const response: Data = await api(
-          locked ? "/dashboard" : "/catalog",
-          undefined,
-          locked,
-        );
+        const response: Data = locked ? await api("/dashboard") : await catalog;
+        if (!active) return;
+        if (!response) {
+          if (cached) return;
+          throw Error("Catalogue unavailable. Please try again.");
+        }
         if (
           response.requests?.some(
             (x) => path.endsWith("/" + x.id) && x.payment === "PAID",
@@ -63,9 +78,12 @@ export default function Page() {
           warn("");
         set(response);
       } catch (e) {
-        fail(String(e));
+        if (active) fail(String(e));
       }
     })();
+    return () => {
+      active = false;
+    };
   }, [path, locked, awaitingApi]);
   if (awaitingApi) {
     if (locked || ["/login", "/register", "/welcome"].includes(path))
