@@ -70,6 +70,42 @@ export function createBilling(
       } catch {
         return res.sendStatus(400);
       }
+      if (event.type === "payment_intent.payment_failed") {
+        // A decline can be retried inside the same Checkout session. Keep it open.
+        const intent = event.data.object;
+        const { request, customer, attempt } = intent.metadata;
+        if (
+          !event.livemode &&
+          !intent.livemode &&
+          id.safeParse(request).success &&
+          customer &&
+          attempt
+        ) {
+          const r = await Pickup.findOne({
+            _id: request,
+            "customer.id": customer,
+            status: "AWAITING_PAYMENT",
+            checkout: { $type: "string" },
+          });
+          if (
+            r &&
+            String(r.attempt) === attempt &&
+            intent.amount === units(r.final!) &&
+            intent.currency === r.currency &&
+            !r.transactions.some((t) => t.id === event.id)
+          ) {
+            r.transactions.push({
+              id: event.id,
+              amount: r.final,
+              at: new Date(event.created * 1000),
+              status: "FAILED",
+              method: "Stripe test card · declined",
+            });
+            r.payment = "FAILED";
+            await save(r, "AWAITING_PAYMENT", "Card declined · retry checkout");
+          }
+        }
+      }
       if (
         event.type === "checkout.session.completed" ||
         event.type === "checkout.session.expired"
@@ -119,6 +155,13 @@ export function createBilling(
           mode: "payment",
           allowed_payment_method_types: ["card"],
           metadata: { request: r.id, customer: r.customer.id },
+          payment_intent_data: {
+            metadata: {
+              request: r.id,
+              customer: r.customer.id,
+              attempt: String(r.attempt),
+            },
+          },
           line_items: [
             {
               quantity: 1,

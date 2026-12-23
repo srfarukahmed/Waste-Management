@@ -1,12 +1,6 @@
 const awaitingApi = !!process.env.VERCEL && !process.env.API_ORIGIN;
 export default {
   env: { NEXT_PUBLIC_AWAITING_API: String(awaitingApi) },
-  async redirects() {
-    return [
-      { source: "/500", destination: "/server-error", permanent: false },
-      { source: "/404", destination: "/page-not-found", permanent: false },
-    ];
-  },
   async rewrites() {
     if (awaitingApi) return [];
     return [

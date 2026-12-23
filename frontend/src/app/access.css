@@ -1,0 +1,215 @@
+.orbit img {
+  width: 112%;
+  max-width: none;
+  position: absolute;
+  filter: drop-shadow(0 15px 17px #063d3024);
+}
+.accessPage {
+  padding: clamp(16px, 3.5vw, 64px) 0 clamp(48px, 7vw, 108px);
+  max-width: 1040px;
+}
+.accessFrame {
+  display: grid;
+  grid-template-columns: 0.92fr 1.08fr;
+  background: var(--surface);
+  border-radius: 30px;
+  border: 1px solid var(--rule);
+  overflow: hidden;
+  box-shadow: 0 24px 75px #052b2610;
+}
+.accessArt {
+  background:
+    radial-gradient(ellipse at 100% 50%, #137b66, transparent 70%),
+    linear-gradient(135deg, #0d473b, #091b29);
+  padding: clamp(24px, 3.3vw, 50px);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+}
+.accessArt span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: #abf0c8;
+  font-size: 20px;
+  letter-spacing: -1px;
+  font-weight: 700;
+}
+.accessArt h3 {
+  font-size: clamp(33px, 3.4vw, 48px);
+  margin: 40px 0 10px;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+.accessArt p {
+  color: #d4ede7;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.accessArt img {
+  width: 100%;
+  max-height: 295px;
+  margin: auto auto 0;
+}
+.accessFields {
+  padding: clamp(24px, 4vw, 56px);
+  align-self: center;
+}
+.accessFields h2 {
+  font-size: clamp(28px, 3vw, 37px);
+  margin: 0;
+}
+.accessFields > p {
+  color: var(--sub);
+  font-size: 15px;
+  margin: 9px 0 24px;
+}
+.accessFields > p[role="alert"] {
+  color: #ce4634;
+}
+.accessFields .googleSign {
+  background: white !important;
+  color: #1f1f1f !important;
+  border: 1px solid #747775;
+  gap: 12px;
+  width: 100%;
+  font:
+    500 15px Arial,
+    sans-serif;
+  min-height: 46px;
+}
+.accessFields .googleSign:hover {
+  box-shadow: 0 3px 12px #152d4120;
+  background: #f6f9ff !important;
+}
+.accessDivider,
+.accessSwitch {
+  font-size: 14px;
+  text-align: center;
+  color: var(--sub);
+}
+.accessDivider {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin: 19px 0;
+}
+.accessDivider:before,
+.accessDivider:after {
+  content: "";
+  height: 1px;
+  background: var(--rule);
+  flex: 1;
+}
+.accessFields .panel {
+  background: none;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+}
+.accessPair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.accessFields label {
+  margin: 0;
+  font-size: 14px;
+  text-transform: none;
+}
+.accessFields label span {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.accessFields label svg {
+  width: 17px;
+  height: 17px;
+  color: var(--sub);
+}
+.accessFields label span > svg {
+  position: absolute;
+  left: 13px;
+}
+.accessFields label input:not([type="checkbox"]) {
+  height: 47px;
+  padding-left: 39px;
+  border-color: var(--rule);
+  font-size: 15px;
+}
+.accessFields input[name="password"] {
+  padding-right: 45px;
+}
+.accessFields input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.accessFields button.revealPassword,
+html[data-theme="dark"] .accessFields button.revealPassword {
+  position: absolute;
+  right: 2px;
+  padding: 12px;
+  background: transparent;
+}
+.accessFields form > button {
+  margin-top: 5px;
+  min-height: 47px;
+}
+.accessSwitch {
+  margin-top: 21px;
+}
+.accessSwitch a {
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+@media (max-width: 800px) {
+  .accessFrame {
+    display: block;
+    max-width: 520px;
+    margin: auto;
+  }
+  .accessArt {
+    display: none;
+  }
+  .accessFields {
+    padding: clamp(19px, 5vw, 32px);
+  }
+  .accessPage {
+    width: 92%;
+  }
+}
+@media (max-width: 520px) {
+  .accessPair {
+    grid-template-columns: 1fr;
+  }
+  .accessFrame {
+    border-radius: 21px;
+  }
+  .accessFields label input:not([type="checkbox"]) {
+    font-size: 16px;
+  }
+}
+@media (max-width: 760px) {
+  .intro .orbit {
+    opacity: 1;
+    right: 1%;
+    top: 30%;
+    width: 18%;
+  }
+}
+.syncNote {
+  position: fixed;
+  left: 16px;
+  bottom: 18px;
+  z-index: 10;
+  padding: 12px 18px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  max-width: 75vw;
+  box-shadow: 0 6px 28px #1112;
+}

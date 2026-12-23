@@ -163,7 +163,13 @@ export async function save(
       recipients.map((recipient) => ({
         recipient,
         id: r.id,
-        text: [r.number, detail === "Sorting updated" ? "" : status, detail]
+        text: [
+          r.number,
+          detail === "Sorting updated" || detail.startsWith("Card declined")
+            ? ""
+            : status,
+          detail,
+        ]
           .filter(Boolean)
           .join(" "),
         at: new Date(),

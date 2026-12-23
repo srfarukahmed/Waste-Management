@@ -1,3 +1,4 @@
+import { AuthPanel } from "./AuthPanel";
 import { Theme } from "./Theme";
 import { AreaMap } from "./AreaMap";
 import { useState, useEffect, useRef } from "react";
@@ -94,68 +95,6 @@ export function Profile({ user }: { user: Person }) {
     </details>
   );
 }
-function Login({ register, google }: { register: boolean; google?: boolean }) {
-  const [err, set] = useState("");
-  return (
-    <main className="narrow">
-      {typeof window !== "undefined" &&
-        location.search.includes("google=failed") && (
-          <p role="alert">
-            Google sign-in did not complete. If you already use a password, log
-            in with it first and choose Connect Google in your profile.
-          </p>
-        )}
-      <h2>{register ? "Create your account" : "Welcome back"}</h2>
-      <Form
-        submit={register ? "Register" : "Login"}
-        action={async (v) => {
-          await api(register ? "/register" : "/auth/sign-in/email", v, false);
-          location.assign("/welcome");
-        }}
-      >
-        {register && (
-          <>
-            <Field name="name" title="Full name" />
-            <Field name="phone" type="tel" />
-          </>
-        )}
-        <Field name="email" type="email" />
-        <Field
-          name="password"
-          type="password"
-          title="Password · 8+ characters"
-        />
-      </Form>
-      {google && (
-        <button
-          className="outline"
-          onClick={async () => {
-            try {
-              const { url } = await api(
-                "/auth/sign-in/social",
-                {
-                  provider: "google",
-                  callbackURL: location.origin + "/welcome",
-                  errorCallbackURL: location.origin + "/login?google=failed",
-                },
-                false,
-              );
-              location.assign(url);
-            } catch (e) {
-              set(String(e));
-            }
-          }}
-        >
-          Continue with Google
-        </button>
-      )}
-      <p role="alert">{err}</p>
-      <a href={register ? "/login" : "/register"}>
-        {register ? "Already registered? Login" : "Create an account →"}
-      </a>
-    </main>
-  );
-}
 const info: Record<string, string[]> = {
   "/about": [
     "About LoopKind",
@@ -225,7 +164,10 @@ export function Public({
         </div>
       </header>
       {auth ? (
-        <Login google={data.googleEnabled} register={path === "/register"} />
+        <AuthPanel
+          google={data.googleEnabled}
+          register={path === "/register"}
+        />
       ) : (
         <main className={index ? "landing" : "publicPage"}>
           {index && <Intro data={data} pickup={pickup} />}
@@ -242,22 +184,12 @@ export function Public({
               <div className="cards">
                 {data.categories.map((c) => (
                   <article key={c.id} id={c.id} className="panel flowColumn">
-                    {c.image?.endsWith("/images/6b2a7b82b0b4e004fe0138de") ? (
-                      <div
-                        className="cover organicMark"
-                        role="img"
-                        aria-label={c.name}
-                      >
-                        <Recycle size={80} />
-                      </div>
-                    ) : (
-                      <img
-                        loading="lazy"
-                        className="cover"
-                        src={c.image}
-                        alt={c.name}
-                      />
-                    )}
+                    <img
+                      loading="lazy"
+                      className="cover"
+                      src={c.image}
+                      alt={c.name}
+                    />
                     <h3>{c.name}</h3>
                     <p>
                       {index

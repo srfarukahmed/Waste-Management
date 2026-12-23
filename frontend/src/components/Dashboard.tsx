@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { notifyUpdate } from "../sync";
 import { Overview } from "./Overview";
 import { api, base, Data, Entry, home, money, Person } from "../lib";
 import { Field, Form, Upload } from "./Common";
@@ -16,6 +17,7 @@ function Manage({
     [filter, change] = useState(""),
     [reverse, sort] = useState(false),
     [page, go] = useState(0);
+  const [revision, reset] = useState(0);
   const ops = kind === "operators",
     cat = kind === "categories";
   const rows = data[kind]
@@ -31,7 +33,7 @@ function Manage({
   return (
     <>
       <Form
-        key={edit?.id || "new"}
+        key={edit?.id || "new" + revision}
         submit={edit ? "Save changes" : "Create"}
         action={async (v) => {
           if (
@@ -41,7 +43,10 @@ function Manage({
           )
             return;
           await api("/manage/" + kind, { ...v, id: edit?.id });
-          location.reload();
+          set(undefined);
+          reset((n) => n + 1);
+          go(0);
+          notifyUpdate("Saved");
         }}
       >
         <h3>
@@ -166,7 +171,9 @@ function Manage({
                   )
                     try {
                       await api("/manage/" + kind + "/remove", { id: x.id });
-                      location.reload();
+                      if (edit?.id === x.id) set(undefined);
+                      go(0);
+                      notifyUpdate("Updated");
                     } catch (e) {
                       alert(e);
                     }
@@ -262,7 +269,7 @@ export function Dashboard({
             submit="Update profile"
             action={async (v) => {
               await api("/profile", v);
-              location.reload();
+              notifyUpdate("Profile updated");
             }}
           >
             {user.email}

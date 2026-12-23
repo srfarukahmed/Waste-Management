@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import express from "express";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
@@ -10,6 +11,31 @@ export type Pools = Record<
 export function gateway(pools: Pools) {
   const app = express();
   app.use(helmet());
+  // Only opaque invalidation tokens leave the gateway. All data is re-read with normal authorization.
+  let catalogVersion = randomUUID(),
+    dashboardVersion = randomUUID();
+  const waiting = new Set<() => void>();
+  app.get("/api/changes", (req, res) => {
+    const current = () =>
+      req.query.scope === "catalog" ? catalogVersion : dashboardVersion;
+    res.setHeader("Cache-Control", "no-store");
+    const reply = () => {
+      if (!res.writableEnded) res.json({ version: current() });
+    };
+    if (req.query.since !== current() || waiting.size >= 500) {
+      reply();
+      return;
+    }
+    const wake = () => {
+      if (req.query.since !== current()) reply();
+    };
+    waiting.add(wake);
+    const timer = setTimeout(reply, 16000);
+    res.once("close", () => {
+      clearTimeout(timer);
+      waiting.delete(wake);
+    });
+  });
   app.set("trust proxy", 1);
   app.get("/health", (_, res) => res.json({ ok: true }));
   app.use(
@@ -34,6 +60,8 @@ export function gateway(pools: Pools) {
           : req.path.endsWith("/pay") || req.path === "/api/stripe/webhook"
             ? pools.billing
             : pools.operations;
+    const version =
+      req.path === "/api/catalog" ? catalogVersion : dashboardVersion;
     const target = new URL(pool[0]);
     pool.push(pool.shift()!);
     const { host, connection, ...headers } = req.headers;
@@ -46,6 +74,21 @@ export function gateway(pools: Pools) {
         timeout: 60000,
       },
       (response) => {
+        if (
+          req.method === "POST" &&
+          response.statusCode &&
+          response.statusCode < 300 &&
+          /^\/api\/(manage|requests|profile|stripe|register)(\/|$)/.test(
+            req.path,
+          )
+        ) {
+          if (req.path.startsWith("/api/manage/"))
+            catalogVersion = randomUUID();
+          dashboardVersion = randomUUID();
+          for (const wake of waiting) wake();
+        }
+        if (req.path === "/api/catalog" || req.path === "/api/dashboard")
+          response.headers["x-loopkind-version"] = version;
         res.writeHead(response.statusCode || 502, {
           ...response.headers,
           "cache-control": "private, no-store",

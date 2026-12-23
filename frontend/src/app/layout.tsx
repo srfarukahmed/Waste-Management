@@ -1,7 +1,9 @@
 import "./style.css";
+
 import "./workspace.css";
 import "./design.css";
 import "./refinements.css";
+import "./access.css";
 
 export const metadata = {
   title: "LoopKind • Collection & recycling",

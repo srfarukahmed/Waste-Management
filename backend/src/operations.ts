@@ -77,6 +77,7 @@ app.get("/api/dashboard", async (_, res) => {
     catalog(admin),
   ]);
   res.json({
+    viewer: u,
     ...lists,
     ...stats,
     alerts: notifications.map((n) => ({ ...n, eventId: String(n._id) })),

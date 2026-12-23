@@ -63,6 +63,8 @@ export interface Ticket {
   }[];
 }
 export type Data = {
+  version?: string;
+  viewer?: Person;
   googleEnabled?: boolean;
   stripeEnabled?: boolean;
   categories: Entry[];
@@ -108,6 +110,11 @@ export async function api(
   });
   const data = await res.json().catch(() => null);
   if (!res.ok || !data)
-    throw Error(data?.message || "Service unavailable. Please try again.");
+    throw Object.assign(
+      Error(data?.message || "Service unavailable. Please try again."),
+      { status: res.status },
+    );
+  if (path === "/dashboard" || path === "/catalog")
+    data.version = res.headers.get("x-loopkind-version") || "";
   return data;
 }

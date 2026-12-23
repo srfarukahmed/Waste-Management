@@ -47,6 +47,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
       assert.ok(cancelRef);
       session = {
         id: "cs_" + ++attempts,
+        intentMetadata: params.payment_intent_data.metadata,
         metadata: params.metadata,
         mode: "payment",
         amount_total: 1000,
@@ -246,10 +247,47 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   await other(path + "pay", {}, 400);
   await crew(path + "pay", {}, 403);
   await customer(path + "pay", { amount: 1 });
+  const failure = JSON.stringify({
+    id: "evt_declined",
+    type: "payment_intent.payment_failed",
+    livemode: false,
+    created: Math.floor(Date.now() / 1000),
+    data: {
+      object: {
+        id: "pi_retry",
+        livemode: false,
+        metadata: session.intentMetadata,
+        amount: 1000,
+        currency: "bdt",
+      },
+    },
+  });
+  async function decline() {
+    const signature = fixture.webhooks.generateTestHeaderString({
+      payload: failure,
+      secret: "whsec_fixture",
+    });
+    const response = await fetch(url + "/api/stripe/webhook", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature": signature,
+      },
+      body: failure,
+    });
+    assert.equal(response.status, 200);
+  }
   await customer(path + "pay", { result: "returned" });
   assert.equal((await Pickup.findById(id))!.payment, "PENDING");
   await customer(path + "pay", { result: "cancelled", sessionId: "stale" });
   assert.equal((await Pickup.findById(id))!.payment, "PENDING");
+  await decline();
+  await decline();
+  const failed = await Pickup.findById(id);
+  assert.equal(failed!.payment, "FAILED");
+  assert.equal(failed!.transactions.length, 1);
+  assert.equal((await customer("dashboard")).alerts.filter((n:any)=>n.text.includes("Card declined")).length,1);
+  assert.equal((await customer(path + "pay", {})).url, session.url);
   const firstRef = cancelRef;
   await customer(path + "pay", { result: "cancelled", cancelRef });
   assert.equal((await Pickup.findById(id))!.payment, "FAILED");
@@ -270,6 +308,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   session.amount_total = 1000;
   await webhook(200);
   await webhook(200);
+  await decline();
   await customer(path + "pay", {}, 400);
   await create("centers", { ...data.centers[0], active: "false" });
   await crew(
@@ -303,7 +342,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     ],
   );
   assert.equal(end.requests[0].status, "COMPLETED");
-  assert.equal(end.requests[0].transactions.length, 2);
+  assert.equal(end.requests[0].transactions.length, 3);
   assert.equal(end.stats["Total paid"], 10);
   assert.equal((await admin("dashboard")).stats["Recycled (kg)"], 4);
   assert.equal((await other("dashboard")).requests.length, 0);

@@ -6,6 +6,7 @@ import { Public } from "../../components/Public";
 import { Dashboard } from "../../components/Dashboard";
 import { Chat } from "../../components/Common";
 import { cachedCatalog, refreshCatalog } from "../../catalog";
+import { useLiveData } from "../../sync";
 import Loading from "../loading";
 export default function Page() {
   const path = usePathname(),
@@ -15,6 +16,7 @@ export default function Page() {
     [err, fail] = useState("");
   const locked = /^\/(admin|operator|dashboard)(\/|$)/.test(path);
   const awaitingApi = process.env.NEXT_PUBLIC_AWAITING_API === "true";
+  const notice = useLiveData(locked, data, user, set, login);
   useEffect(() => {
     if (awaitingApi) return;
     let active = true;
@@ -147,10 +149,18 @@ export default function Page() {
       ) : (
         <Public path={path} data={data} user={user} />
       )}
-      {paymentWarning && (
-        <p role="alert" className="panel fixed bottom-4 left-4">
-          {paymentWarning}
-        </p>
+      {paymentWarning &&
+        !data.requests?.some(
+          (r) => path.endsWith("/" + r.id) && r.payment === "PAID",
+        ) && (
+          <p role="alert" className="panel fixed bottom-4 left-4">
+            {paymentWarning}
+          </p>
+        )}
+      {notice && (
+        <div role="status" className="syncNote">
+          {notice}
+        </div>
       )}
       <Chat />
     </>

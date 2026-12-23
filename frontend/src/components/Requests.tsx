@@ -1,3 +1,4 @@
+import { notifyUpdate } from "../sync";
 import { AreaMap } from "./AreaMap";
 import { useState } from "react";
 import { api, Data, Entry, label, money, Person, Ticket } from "../lib";
@@ -156,12 +157,14 @@ export function Detail({
       return;
     const result = await api("/requests/" + r.id + "/" + action, v);
     if (result.url) location.assign(result.url);
-    else location.replace(location.pathname);
+    else notifyUpdate("Request updated");
   };
   const q = new URLSearchParams(location.search);
   return (
     <div className="flowColumn">
-      {q.has("created") && <b>Pickup requested successfully.</b>}
+      {q.has("created") && s === "REQUESTED" && (
+        <b>Pickup requested successfully.</b>
+      )}
       {q.has("result") && (
         <b>
           {r.payment === "PAID"
@@ -439,6 +442,10 @@ export function List({
         </td>
       </tr>
     ));
+  const currentPage = Math.min(
+    page,
+    Math.max(0, Math.ceil(list.length / 6) - 1),
+  );
   return (
     <section className="panel">
       <div className="row" onChange={() => go(0)}>
@@ -486,17 +493,17 @@ export function List({
             <th>Status</th>
           </tr>
         </thead>
-        <tbody>{list.slice(page * 6, page * 6 + 6)}</tbody>
+        <tbody>{list.slice(currentPage * 6, currentPage * 6 + 6)}</tbody>
       </table>
       {!list.length && <p>No records found.</p>}
       <div className="row">
-        <button disabled={!page} onClick={() => go(page - 1)}>
+        <button disabled={!currentPage} onClick={() => go(currentPage - 1)}>
           Previous
         </button>
-        {page + 1}
+        {currentPage + 1}
         <button
           disabled={list.length <= (page + 1) * 6}
-          onClick={() => go(page + 1)}
+          onClick={() => go(currentPage + 1)}
         >
           Next
         </button>

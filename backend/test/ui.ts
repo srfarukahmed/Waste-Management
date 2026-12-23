@@ -226,6 +226,10 @@ export async function run() {
     await page.getByRole("checkbox", { name: /18.*Gemini/ }).uncheck();
     assert.equal(await page.getByText("Keep paper dry.").count(), 0);
     await go("/register");
+    await page.screenshot({
+      path: "../register-test.png",
+      animations: "disabled",
+    });
     await page.fill("input[name=phone]", "-------");
     assert.equal(
       await page
@@ -244,7 +248,7 @@ export async function run() {
     await page.fill("input[name=phone]", "1234567890");
     await page.fill("input[name=email]", "new@example.com");
     await page.fill("input[name=password]", "Local-test-only-1234");
-    await page.locator("form button").click();
+    await page.locator("form button:not([type=button])").click();
     await page.waitForURL("**/dashboard?welcome");
     await page.waitForSelector("table");
     await page.locator(".spread summary").click();
@@ -253,7 +257,7 @@ export async function run() {
     await go("/dashboard");
     await page.fill("input[name=email]", "customer@example.com");
     await page.fill("input[name=password]", "Local-test-only-1234");
-    await page.locator("form button").click();
+    await page.locator("form button:not([type=button])").click();
     await page.waitForURL("**/dashboard?welcome");
     await page.waitForSelector("table");
     await page.setViewportSize({ width: 390, height: 844 });
@@ -314,7 +318,7 @@ export async function run() {
       await go("/login");
       await page.fill("input[name=email]", name + "@example.com");
       await page.fill("input[name=password]", "Local-test-only-1234");
-      await page.locator("form button").click();
+      await page.locator("form button:not([type=button])").click();
       await page.waitForURL("**/" + role + "/dashboard?welcome");
       await page.waitForSelector("table");
       await fits();
@@ -323,9 +327,29 @@ export async function run() {
         await page.waitForURL("**/403");
       }
       if (role === "admin") {
+        const observer = await browser.newPage();
+        await observer.goto("http://localhost:" + port + "/");
+        await observer.waitForSelector(".areaPicker");
+        const openedAt = await observer.evaluate(() => performance.timeOrigin);
+        await go("/admin/areas");
+        await page.fill("input[name=name]", "Riverside");
+        await page.fill("input[name=description]", "Residential blocks");
+        await page.fill("input[name=city]", "Dhaka");
+        await page.selectOption("select[name=active]", "true");
+        await page.getByRole("button", { name: "Create", exact: true }).click();
+        await page.getByText("Riverside · Active").waitFor();
+        await observer
+          .getByRole("button", { name: "Riverside" })
+          .waitFor({ timeout: 10000 });
+        assert.equal(
+          await observer.evaluate(() => performance.timeOrigin),
+          openedAt,
+        );
+        await observer.close();
+
         await page.setViewportSize({ width: 1440, height: 960 });
-        await page.locator(".metrics").waitFor();
         await go("/admin/dashboard");
+        await page.locator(".metrics").waitFor();
         await page.waitForSelector(".materials .recharts-surface");
         await page.screenshot({ path: "../desktop.png" });
         await toggleTheme.click();

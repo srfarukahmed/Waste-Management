@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -10,12 +11,19 @@ import {
 import { Data, money } from "../lib";
 
 export function Intro({ data, pickup }: { data: Data; pickup: string }) {
+  const reduce = useReducedMotion();
   const [paused, pause] = useState(false);
   return (
     <>
       <section className="intro">
-        <div className="orbit" aria-hidden="true">
-          <Recycle strokeWidth={1.35} />
+        <div className="orbit">
+          <motion.img
+            initial={reduce ? false : { x: 18, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            transition={{ duration: 0.6 }}
+            src="/pickup.svg"
+            alt="LoopKind waste collection truck on a neighbourhood pickup"
+          />
         </div>
         <small>
           <i />
