@@ -1,5 +1,5 @@
 import { AreaMap } from "./AreaMap";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion } from "motion/react";
 import {
   ClipboardList,
@@ -9,6 +9,10 @@ import {
   Recycle,
   ArrowUpRight,
   Menu,
+  ChevronDown,
+  UserRound,
+  Settings,
+  LogOut,
 } from "lucide-react";
 import { api, Data, home, money, Person } from "../lib";
 import { Brand, Form, Field } from "./Common";
@@ -26,21 +30,67 @@ const links = (
   </>
 );
 export function Profile({ user }: { user: Person }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  const profile = home(user.role) + "/profile";
+  useEffect(() => {
+    function close(e: Event) {
+      if (!ref.current?.contains(e.target as Node))
+        ref.current?.removeAttribute("open");
+    }
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("focusin", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("focusin", close);
+    };
+  }, []);
   return (
-    <details>
-      <summary>
-        {user.image && <img className="avatar" src={user.image} alt="" />}
-        {user.name}
+    <details
+      className="accountMenu"
+      ref={ref}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          ref.current?.removeAttribute("open");
+          ref.current?.querySelector("summary")?.focus();
+        }
+      }}
+    >
+      <summary aria-label={"Profile menu for " + user.name}>
+        {user.image ? (
+          <img className="avatar" src={user.image} alt="" />
+        ) : (
+          <b>
+            {user.name
+              .trim()
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((n) => n[0])
+              .join("")
+              .toUpperCase()}
+          </b>
+        )}
+        <span>{user.name}</span>
+        <ChevronDown size={15} />
       </summary>
-      <div className="dropdown-content panel flowColumn">
-        <a href={home(user.role) + "/profile"}>Profile</a>
+      <div
+        className="dropdown-content panel flowColumn"
+        onClick={() => ref.current?.removeAttribute("open")}
+      >
+        <a href={profile}>
+          <UserRound size={17} />
+          Profile
+        </a>
+        <a href={profile + "#settings"}>
+          <Settings size={17} />
+          Settings
+        </a>
         <button
           onClick={async () => {
             await api("/auth/sign-out", {}, false);
             location.assign("/");
           }}
         >
-          Logout
+          <LogOut size={17} /> Logout
         </button>
       </div>
     </details>

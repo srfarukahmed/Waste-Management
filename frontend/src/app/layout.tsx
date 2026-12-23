@@ -1,4 +1,6 @@
 import "./style.css";
+import "./workspace.css";
+
 export const metadata = {
   title: "LoopKind • Collection & recycling",
   description: "Book a pickup and follow your materials through recycling.",

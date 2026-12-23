@@ -1,15 +1,8 @@
 import { useState } from "react";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
+import { Overview } from "./Overview";
 import { api, base, Data, Entry, home, money, Person } from "../lib";
-import { Brand, Field, Form, Upload } from "./Common";
-import { Profile } from "./Public";
+import { Field, Form, Upload } from "./Common";
+import { Workspace } from "./Workspace";
 import { Booking, Detail, List } from "./Requests";
 function Manage({
   kind,
@@ -234,24 +227,8 @@ export function Dashboard({
       path.startsWith(prefix + "/requests/") &&
       data.requests.find((x) => x.id === current);
   return (
-    <div className="shell">
-      <aside>
-        <Brand />
-        {tabs.map((t) => (
-          <a key={t} className={t === path ? "selected" : ""} href={t}>
-            {t.split("/").pop()?.replace("-", " ")}
-          </a>
-        ))}
-        <a href="/">Public site ↗</a>
-      </aside>
-      <main className="flowColumn">
-        <div className="row spread">
-          <small>{role} workspace</small>
-          <a href={dash + "/notifications"}>
-            Notifications ({data.alerts.length})
-          </a>
-          <Profile user={user} />
-        </div>
+    <Workspace {...{ user, data, path, tabs }}>
+      <div>
         <h2>
           {ticket
             ? "Request details"
@@ -259,82 +236,77 @@ export function Dashboard({
               ? current.replace("-", " ")
               : "404 · Record unavailable"}
         </h2>
-        {ticket ? (
-          <Detail r={ticket} data={data} user={user} />
-        ) : !tabs.includes(path) ? (
-          <a href={dash}>Return to dashboard</a>
-        ) : path === dash ? (
-          <>
-            {location.search.includes("welcome") && (
-              <b>Signed in successfully.</b>
-            )}
-            <div className="cards">
-              {Object.entries(data.stats).map(([k, v]) => (
-                <article className="panel" key={k}>
-                  {k}
-                  <h3>{/paid|revenue/i.test(k) ? money(v) : +v.toFixed(2)}</h3>
-                </article>
-              ))}
-            </div>
-            <div className="cards charts">
-              {Object.entries(data.charts).map(([k, v]) => (
-                <article key={k} className="panel">
-                  <h3>{k}</h3>
-                  {v.length ? (
-                    <ResponsiveContainer width="100%" height={240}>
-                      <BarChart data={v}>
-                        <XAxis dataKey="name" fontSize={11} />
-                        <YAxis width={42} />
-                        <Tooltip />
-                        <Bar
-                          dataKey="value"
-                          fill="#168561"
-                          radius={[6, 6, 0, 0]}
-                        />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  ) : (
-                    <p>No activity yet.</p>
-                  )}
-                </article>
-              ))}
-            </div>
-            <h3>Recent requests</h3>
-            <List rows={data.requests.slice(0, 5)} root={prefix} />
-          </>
-        ) : current === "profile" ? (
-          <>
-            <Form
-              submit="Update profile"
-              action={async (v) => {
-                await api("/profile", v);
-                location.reload();
-              }}
-            >
-              {user.email}
-              <Field name="name" value={user.name} />
-              <Field name="phone" type="tel" value={user.phone} />
-              <Upload name="image" title="Profile photo" value={user.image} />
-            </Form>
+        {path === dash && (
+          <div className="welcome">
+            Welcome back, {user.name.split(" ")[0]}. Here’s your collection
+            summary.
+          </div>
+        )}
+      </div>
+      {ticket ? (
+        <Detail r={ticket} data={data} user={user} />
+      ) : !tabs.includes(path) ? (
+        <a href={dash}>Return to dashboard</a>
+      ) : path === dash ? (
+        <>
+          {location.search.includes("welcome") && (
+            <b>Signed in successfully.</b>
+          )}
+          <Overview data={data} />
+          <h3>Recent requests</h3>
+          <List rows={data.requests.slice(0, 5)} root={prefix} />
+        </>
+      ) : current === "profile" ? (
+        <>
+          <Form
+            submit="Update profile"
+            action={async (v) => {
+              await api("/profile", v);
+              location.reload();
+            }}
+          >
+            {user.email}
+            <Field name="name" value={user.name} />
+            <Field name="phone" type="tel" value={user.phone} />
+            <Upload name="image" title="Profile photo" value={user.image} />
+          </Form>
+          <div
+            id="settings"
+            className="flowColumn"
+            ref={(node) => {
+              if (node && location.hash === "#settings") node.scrollIntoView();
+            }}
+          >
+            <h3>Settings</h3>
             {data.googleEnabled && (
               <Form
                 submit="Connect Google"
                 action={async () => {
                   const profile = location.origin + dash + "/profile";
-                  const { url } = await api("/auth/link-social", {
-                    provider: "google",
-                    callbackURL: profile + "?google=connected",
-                    errorCallbackURL: profile + "?google=failed",
-                    disableRedirect: true,
-                  }, false);
+                  const { url } = await api(
+                    "/auth/link-social",
+                    {
+                      provider: "google",
+                      callbackURL: profile + "?google=connected",
+                      errorCallbackURL: profile + "?google=failed",
+                      disableRedirect: true,
+                    },
+                    false,
+                  );
                   if (!url) throw Error("Google authorization is unavailable.");
                   location.assign(url);
                 }}
               >
                 <h3>Google sign-in</h3>
                 <p>Choose the Google account matching {user.email}.</p>
-                {location.search.includes("google=connected") && <b>Google connected. You can now sign in with Google.</b>}
-                {location.search.includes("google=failed") && <p role="alert">Unable to connect Google. Check the email and try again.</p>}
+                {location.search.includes("google=connected") && (
+                  <b>Google connected. You can now sign in with Google.</b>
+                )}
+                {location.search.includes("google=failed") && (
+                  <p role="alert">
+                    Unable to connect Google. Check the email and try again.
+                  </p>
+                )}
               </Form>
             )}
             <Form
@@ -370,39 +342,39 @@ export function Dashboard({
                 title="Confirm new password"
               />
             </Form>
-          </>
-        ) : current === "notifications" ? (
-          data.alerts.length ? (
-            data.alerts.map((a) => (
-              <a
-                key={a.eventId}
-                className="panel"
-                href={prefix + "/requests/" + a.id}
-              >
-                {a.text} · {new Date(a.at).toLocaleString()}
-              </a>
-            ))
-          ) : (
-            "No notifications yet."
-          )
-        ) : current === "request-pickup" ? (
-          <Booking data={data} />
-        ) : ["requests", "payments", "recycling"].includes(current) ? (
-          <List
-            root={prefix}
-            rows={
-              current === "recycling"
-                ? data.requests.filter((x) =>
-                    ["PAID", "COMPLETED"].includes(x.status),
-                  )
-                : data.requests
-            }
-            payments={current === "payments"}
-          />
+          </div>
+        </>
+      ) : current === "notifications" ? (
+        data.alerts.length ? (
+          data.alerts.map((a) => (
+            <a
+              key={a.eventId}
+              className="panel"
+              href={prefix + "/requests/" + a.id}
+            >
+              {a.text} · {new Date(a.at).toLocaleString()}
+            </a>
+          ))
         ) : (
-          <Manage data={data} kind={current as "areas"} />
-        )}
-      </main>
-    </div>
+          "No notifications yet."
+        )
+      ) : current === "request-pickup" ? (
+        <Booking data={data} />
+      ) : ["requests", "payments", "recycling"].includes(current) ? (
+        <List
+          root={prefix}
+          rows={
+            current === "recycling"
+              ? data.requests.filter((x) =>
+                  ["PAID", "COMPLETED"].includes(x.status),
+                )
+              : data.requests
+          }
+          payments={current === "payments"}
+        />
+      ) : (
+        <Manage data={data} kind={current as "areas"} />
+      )}
+    </Workspace>
   );
 }

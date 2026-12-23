@@ -203,6 +203,16 @@ export async function run() {
     await page.setViewportSize({ width: 390, height: 844 });
     await fits();
     await page.screenshot({ path: "../dashboard.png" });
+    await page.getByLabel("Open navigation").click();
+    await page.waitForSelector(".rail nav");
+    await page.getByLabel("Close navigation").click();
+    await page.locator(".spread summary").click();
+    await page.getByRole("link", { name: "Settings" }).click();
+    await page.waitForURL("**/dashboard/profile#settings");
+    await page.waitForSelector("#settings input[name=currentPassword]");
+    await page.getByLabel("Search workspace").fill("payments");
+    await page.locator(".results a").first().click();
+    await page.waitForURL("**/dashboard/payments");
     for (const route of ["requests", "profile", "notifications"]) {
       await go("/dashboard/" + route);
       await fits();
@@ -251,6 +261,16 @@ export async function run() {
       if (role === "operator") {
         await go("/admin/dashboard");
         await page.waitForURL("**/403");
+      }
+      if (role === "admin") {
+        await page.setViewportSize({ width: 1440, height: 960 });
+        await page.locator(".metrics").waitFor();
+        await go("/admin/dashboard");
+        await page.waitForSelector(".materials .recharts-surface");
+        await page.screenshot({ path: "../desktop.png" });
+        await page.getByLabel("Toggle sidebar").click();
+        await page.locator(".workspace.compact").waitFor();
+        await page.getByLabel("Activity report").selectOption("Request status");
       }
       await go("/" + role + "/dashboard/profile");
       await fits();
