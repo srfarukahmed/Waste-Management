@@ -453,6 +453,30 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
       await create("categories", { ...b, active: "true", image: photo });
     }
   }
+  const { v2: cloud } = await import("cloudinary");
+  const outage = t.mock.method(cloud.uploader, "upload", async () => {
+    throw { http_code: 503 };
+  });
+  process.env.CLOUDINARY_API_SECRET = "fixture";
+  process.env.CLOUDINARY_API_KEY = "fixture";
+  try {
+    const form = new FormData();
+    form.append("image", new Blob([new Uint8Array(jpg)], { type: "image/jpeg" }), "fallback.jpg");
+    const reply = await fetch(url + "/api/upload", {
+      method: "POST",
+      body: form,
+      headers: { authorization: "Bearer " + token },
+    });
+    assert.equal(reply.status, 200);
+    assert.equal(outage.mock.callCount(), 1);
+    const backup = new URL((await reply.json() as {url:string}).url);
+    assert.ok(backup.pathname.startsWith("/api/images/"));
+    const saved = await fetch(url + backup.pathname);
+    assert.equal(saved.headers.get("content-type"), "image/webp");
+  } finally {
+    outage.mock.restore();
+    process.env.CLOUDINARY_API_SECRET = "";
+  }
   await request("auth/sign-out", {}, "", auth.cookie);
   await request("dashboard", undefined, token, "", 401);
   await Pickup.updateOne(

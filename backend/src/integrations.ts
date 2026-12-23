@@ -60,11 +60,19 @@ integrations.post(
       api_key: env("CLOUDINARY_API_KEY"),
       api_secret: env("CLOUDINARY_API_SECRET"),
     });
-    const upload = await cloud.uploader.upload(
-      "data:image/webp;base64," + clean.toString("base64"),
-      { folder: "loopkind/" + res.locals.user.id },
-    );
-    res.json({ url: upload.secure_url });
+    try {
+      const upload = await cloud.uploader.upload(
+        "data:image/webp;base64," + clean.toString("base64"),
+        { folder: "loopkind/" + res.locals.user.id, timeout: 15000 },
+      );
+      res.json({ url: upload.secure_url });
+    } catch (error) {
+      if (!localImages) throw error;
+      // Only persist the same validated, re-encoded image in the configured backup.
+      const code = (error as { http_code?: number })?.http_code;
+      console.warn("Cloudinary upload failed, using MongoDB", Number.isInteger(code) ? code : "network");
+      res.json({ url: await storePreviewImage(clean) });
+    }
   },
 );
 integrations.post("/api/assistant", express.json(), async (req, res) => {
