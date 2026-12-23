@@ -160,7 +160,7 @@ footer.siteFoot {
 }
 .footGrid {
   display: grid;
-  grid-template-columns: 1.4fr 0.85fr 1fr 1.18fr;
+  grid-template-columns: 1.3fr 0.8fr 0.95fr minmax(235px, 1.38fr);
   gap: 4vw;
   max-width: 1360px;
   margin: auto;
@@ -332,4 +332,28 @@ footer.siteFoot {
   .stepsGrid .panel:hover {
     transform: none;
   }
+}
+
+.socialRow {
+  display: flex;
+  gap: 10px;
+  margin-top: 5px;
+}
+.socialRow a {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #edfffa;
+  border: 1px solid #85f9d74d;
+  background: #85f9d70d;
+}
+.socialRow svg {
+  width: 20px;
+  height: 20px;
+}
+.siteFoot .socialRow a:is(:hover, :focus-visible) {
+  background: #85f9d7;
+  color: #08352f;
 }

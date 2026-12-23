@@ -80,9 +80,12 @@ export async function run() {
         ? "+8801759242434"
         : phone.replace(/[^+0-9]/g, "").replace(/^01(\d{9})$/, "+8801$1");
     assert.equal(
-      await footer.getByText(phone, { exact: true }).getAttribute("href"),
+      await footer
+        .getByText(dial.replace(/^\+8801/, "+88 01"), { exact: true })
+        .getAttribute("href"),
       "tel:" + dial,
     );
+    assert.equal(await footer.locator(".socialRow a svg").count(), 3);
     await page.screenshot({ path: "../home.png", animations: "disabled" });
     assert.equal(await page.locator(".faqs details").count(), 10);
     await page.getByLabel("Pause categories").click();

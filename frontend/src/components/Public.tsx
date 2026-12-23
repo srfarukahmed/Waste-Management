@@ -3,6 +3,7 @@ import { AreaMap } from "./AreaMap";
 import { useState, useEffect, useRef } from "react";
 import { Intro, Estimate } from "./Home";
 import {
+  Globe,
   ClipboardList,
   CheckCheck,
   Truck,
@@ -445,34 +446,57 @@ export function Public({
           </div>
           <div className="flowColumn">
             <b>Contact us</b>
-            <a href={"mailto:" + email}>{email}</a>
-            <a href={"tel:" + dialNumber}>{phone}</a>
-            {[
-              [
-                "Facebook",
-                process.env.NEXT_PUBLIC_FACEBOOK_URL ||
-                  "https://www.facebook.com/farukahmed011/",
-              ],
-              [
-                "GitHub",
-                process.env.NEXT_PUBLIC_GITHUB_URL ||
-                  "https://github.com/srfarukahmed",
-              ],
-              [
-                "Website",
-                process.env.NEXT_PUBLIC_WEBSITE_URL ||
-                  "https://faruk-webcraft.vercel.app/",
-              ],
-            ].map(([label, href]) => (
+            <div>
+              Email: <a href={"mailto:" + email}>{email}</a>
+            </div>
+            <div>
+              Phone:{" "}
+              <a href={"tel:" + dialNumber}>
+                {dialNumber.replace(/^\+8801/, "+88 01")}
+              </a>
+            </div>
+            <div className="socialRow">
               <a
-                key={label}
-                href={href}
+                href={
+                  process.env.NEXT_PUBLIC_FACEBOOK_URL ||
+                  "https://www.facebook.com/farukahmed011/"
+                }
+                aria-label="Facebook"
+                title="Facebook"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {label}
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M24 12a12 12 0 1 0-13.875 11.854v-8.385H7.078V12h3.047V9.356c0-3.008 1.792-4.67 4.533-4.67 1.312 0 2.686.235 2.686.235v2.953h-1.514c-1.49 0-1.955.925-1.955 1.874V12h3.328l-.532 3.469h-2.796v8.385A12 12 0 0 0 24 12Z" />
+                </svg>
               </a>
-            ))}
+              <a
+                href={
+                  process.env.NEXT_PUBLIC_GITHUB_URL ||
+                  "https://github.com/srfarukahmed"
+                }
+                aria-label="GitHub"
+                title="GitHub"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                  <path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.88.31-1.59.83-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.52.56.83 1.27.83 2.15 0 3.08-1.88 3.76-3.66 3.96.29.25.54.74.54 1.5v2.18c0 .21.14.45.55.38A8 8 0 0 0 8 0Z" />
+                </svg>
+              </a>
+              <a
+                href={
+                  process.env.NEXT_PUBLIC_WEBSITE_URL ||
+                  "https://faruk-webcraft.vercel.app/"
+                }
+                aria-label="Website"
+                title="Website"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Globe aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </div>
         <div className="footBase">
