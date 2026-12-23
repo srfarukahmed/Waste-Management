@@ -309,6 +309,9 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   await webhook(200);
   await webhook(200);
   await decline();
+  const returned = await customer(path + "pay", { result: "returned" });
+  assert.ok(returned.url.endsWith("/dashboard/requests/" + id));
+  assert.equal(attempts, 2);
   await customer(path + "pay", {}, 400);
   await create("centers", { ...data.centers[0], active: "false" });
   await crew(

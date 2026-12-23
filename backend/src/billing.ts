@@ -127,9 +127,11 @@ export function createBilling(
       const r = await Pickup.findOne({
         _id: id.parse(req.params.id),
         "customer.id": res.locals.user.id,
-        status: "AWAITING_PAYMENT",
       });
-      check(r && r.final && r.payment !== "PAID", "Payment unavailable");
+      // A signed webhook can settle the pickup before the browser returns.
+      if (r?.payment === "PAID" && req.body?.result === "returned")
+        return res.json({ url: origin + "/dashboard/requests/" + r.id });
+      check(r && r.status === "AWAITING_PAYMENT" && r.final && r.payment !== "PAID", "Payment unavailable");
       const client = stripe(),
         back = origin + "/dashboard/requests/" + r.id;
       // Stable across retries of the same Stripe idempotency key, distinct after expiry.
