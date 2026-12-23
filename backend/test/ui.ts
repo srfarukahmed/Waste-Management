@@ -122,7 +122,7 @@ export async function run() {
     await page.getByRole("button", { name: "Use my location" }).click();
     await page.getByText(/Location permission denied/).waitFor();
     await page.locator(".areaPicker button").first().click();
-    assert.equal(await page.getByText(/Location permission denied/).count(),0);
+    assert.equal(await page.getByText(/Location permission denied/).count(), 0);
     await page.context().clearPermissions();
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.setViewportSize({ width: 390, height: 844 });

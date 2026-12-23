@@ -241,12 +241,22 @@ export function Public({
               <div className="cards">
                 {data.categories.map((c) => (
                   <article key={c.id} id={c.id} className="panel flowColumn">
-                    <img
-                      loading="lazy"
-                      className="cover"
-                      src={c.image}
-                      alt={c.name}
-                    />
+                    {c.image?.endsWith("/images/6b2a7b82b0b4e004fe0138de") ? (
+                      <div
+                        className="cover organicMark"
+                        role="img"
+                        aria-label={c.name}
+                      >
+                        <Recycle size={80} />
+                      </div>
+                    ) : (
+                      <img
+                        loading="lazy"
+                        className="cover"
+                        src={c.image}
+                        alt={c.name}
+                      />
+                    )}
                     <h3>{c.name}</h3>
                     <p>{c.description}</p>
                     <b>{money(c.price)} / kg</b>

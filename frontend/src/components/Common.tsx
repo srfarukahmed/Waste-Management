@@ -338,11 +338,11 @@ export function Chat() {
       )}
       {!open && (
         <button
+          title="Ask LoopKind"
           aria-label="Toggle recycling assistant"
           onClick={() => toggle(true)}
         >
           <MessageCircle />
-          <span>Ask LoopKind</span>
         </button>
       )}
     </div>
