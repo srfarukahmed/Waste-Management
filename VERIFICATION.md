@@ -1,12 +1,12 @@
-# Loopkind requirements audit
+# LoopKind requirements audit
 
 This review uses the 745 lines supplied in the latest brief, including headings, examples and separators. The table groups related lines. Each row describes evidence for that group. A workflow check uses isolated MongoDB and controlled payment and model responses. Browser checks run in Edge. Chrome and sandbox entries refer to the deployed website.
 
 ## Deployment notes
 
-- The selected gateway is Stripe in test mode. A BDT 120 sandbox checkout returned a verified payment and a delivered webhook with HTTP 200. Customer payments and admin revenue each increased once. The test pickup remains in the database and is marked as a sandbox exercise.
+- The selected gateway is Stripe in test mode. A BDT 120 sandbox checkout returned a verified payment and a delivered webhook with HTTP 200. Customer payments and admin revenue each increased once. The sandbox pickup was completed with 8 kg recyclable and 2 kg residual. All three roles received one completion notice each. The record remains in dashboard totals.
 - Google login returned to the original admin dashboard. Gemini answered a Bengali question after opt-in. No billing upgrade was requested. Local guidance remains available without consent.
-- The deployed image service uses MongoDB Atlas under the alternative allowed by section 8.4. Cloudinary is supported but inactive by the project owner's decision. The footer uses sample contacts and social links.
+- The deployed image service uses MongoDB Atlas under the alternative allowed by section 8.4. Cloudinary is supported but inactive by the project owner's decision. The footer uses the approved public email and Bangladesh phone number. Social links remain examples.
 - No real payment, physical collection or production load test was performed. Cancellation and replay were tested with simulated Stripe responses. The successful hosted payment preceded the cancellation update.
 
 ## Coverage by source line
@@ -15,7 +15,7 @@ This review uses the 745 lines supplied in the latest brief, including headings,
 |---|---|---|---|---|
 | 1–8 | Roles | Workflow | auth.ts, operations.ts | Three roles only. Signup always creates a customer. An admin creates operators. Operators are scoped to their assigned work. |
 | 9–29 | Navigation | Browser + review | Public.tsx, lib.ts | Public links, logo, mobile menu, profile dropdown and sign-out use session state. Dashboard links use each role’s base path. |
-| 30–41 | Footer | Configured | Public.tsx | Dynamic category links and public policies are available. Contact and social destinations remain demo values by request. |
+| 30–41 | Footer | Configured | Public.tsx | Dynamic category links and public policies are available. The email and phone links are tested. Facebook and Instagram still use generic destinations. |
 | 42–56 | Registration | Workflow + Chrome | auth.ts, setup.ts, Public.tsx | Password signup, duplicate email rejection, field checks and Google sign-in. Existing password users can link a matching Google account from Profile. |
 | 57–62 | Role restrictions | Workflow | auth.ts, operations.ts, start.ts | Provisioning and update allowlists restrict role changes. The initial setup refuses to overwrite a prior account. |
 | 63–81 | Access control | Browser + workflow | page.tsx, auth.ts, lib.ts | Role landing pages, private redirects, wrong-role denial, signed JWT, active session, logout and resource isolation. |

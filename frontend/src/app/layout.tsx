@@ -1,6 +1,6 @@
 import "./style.css";
 export const metadata = {
-  title: "Loopkind • Collection & recycling",
+  title: "LoopKind • Collection & recycling",
   description: "Book a pickup and follow your materials through recycling.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {

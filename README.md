@@ -1,4 +1,4 @@
-# Loopkind
+# LoopKind
 
 Smart waste pickup and recycling for customers, operators and administrators. Use Node 24 and npm. The Next.js App Router client is in frontend. The TypeScript Express services, MongoDB models, payment verification, reports and tests are in backend.
 

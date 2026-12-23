@@ -64,6 +64,25 @@ export async function run() {
       .locator("img.cover")
       .first()
       .evaluate((img: HTMLImageElement) => img.decode());
+    assert.match(await page.title(), /^LoopKind /);
+    assert.equal(await page.locator("header .brand").innerText(), "LoopKind");
+    assert.equal(await page.locator("footer .brand").innerText(), "LoopKind");
+    const footer = page.locator("footer");
+    const email =
+      process.env.NEXT_PUBLIC_CONTACT_EMAIL || "srfarukahmed@gmail.com";
+    const phone = process.env.NEXT_PUBLIC_CONTACT_PHONE || "01759242434";
+    assert.equal(
+      await footer.getByText(email, { exact: true }).getAttribute("href"),
+      "mailto:" + email,
+    );
+    const dial =
+      phone === "01759242434"
+        ? "+8801759242434"
+        : phone.replace(/[^+0-9]/g, "").replace(/^01(\d{9})$/, "+8801$1");
+    assert.equal(
+      await footer.getByText(phone, { exact: true }).getAttribute("href"),
+      "tel:" + dial,
+    );
     await page.screenshot({ path: "../home.png" });
     for (const width of [390, 768, 1280]) {
       await page.setViewportSize({ width, height: 850 });
@@ -105,6 +124,20 @@ export async function run() {
     await page
       .getByRole("button", { name: "Toggle recycling assistant" })
       .click();
+    await page.getByText("LoopKind Guide", { exact: true }).waitFor();
+    for (const width of [320, 375, 768, 1280]) {
+      await page.setViewportSize({ width, height: width < 500 ? 640 : 850 });
+      await checkWidth();
+      assert.ok(
+        await page
+          .locator(".assistantWindow")
+          .evaluate(
+            (el) =>
+              el.scrollWidth <= el.clientWidth &&
+              el.getBoundingClientRect().top >= 0,
+          ),
+      );
+    }
     await page.getByRole("checkbox", { name: /18.*Gemini/ }).check();
     await page.fill('input[name="text"]', "Paper");
     await page.getByRole("button", { name: "Send", exact: true }).click();

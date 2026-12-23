@@ -5,7 +5,7 @@ export function Brand() {
   return (
     <a className="brand" href="/">
       <Recycle size={32} />
-      Loopkind
+      LoopKind
     </a>
   );
 }
@@ -217,7 +217,7 @@ export function Chat() {
               <Recycle />
             </div>
             <div>
-              <strong>Loopkind guide</strong>
+              <strong>LoopKind Guide</strong>
               <div>
                 {mode === "gemini"
                   ? "Gemini AI"
@@ -324,7 +324,7 @@ export function Chat() {
           onClick={() => toggle(true)}
         >
           <MessageCircle />
-          <span>Ask Loopkind</span>
+          <span>Ask LoopKind</span>
         </button>
       )}
     </div>

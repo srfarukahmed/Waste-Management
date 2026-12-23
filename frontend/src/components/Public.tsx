@@ -12,8 +12,11 @@ import {
 } from "lucide-react";
 import { api, Data, home, money, Person } from "../lib";
 import { Brand, Form, Field } from "./Common";
-const email = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "hello@loopkind.example";
-const phone = process.env.NEXT_PUBLIC_CONTACT_PHONE || "+1 202 555 0147";
+const email = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "srfarukahmed@gmail.com";
+const phone = process.env.NEXT_PUBLIC_CONTACT_PHONE || "01759242434";
+const dialNumber = phone
+  .replace(/[^+0-9]/g, "")
+  .replace(/^01(\d{9})$/, "+8801$1");
 const links = (
   <>
     <a href="/">Home</a>
@@ -47,9 +50,13 @@ function Login({ register, google }: { register: boolean; google?: boolean }) {
   const [err, set] = useState("");
   return (
     <main className="narrow">
-      {typeof window !== "undefined" && location.search.includes("google=failed") && (
-        <p role="alert">Google sign-in did not complete. If you already use a password, log in with it first and choose Connect Google in your profile.</p>
-      )}
+      {typeof window !== "undefined" &&
+        location.search.includes("google=failed") && (
+          <p role="alert">
+            Google sign-in did not complete. If you already use a password, log
+            in with it first and choose Connect Google in your profile.
+          </p>
+        )}
       <h2>{register ? "Create your account" : "Welcome back"}</h2>
       <Form
         submit={register ? "Register" : "Login"}
@@ -103,12 +110,12 @@ function Login({ register, google }: { register: boolean; google?: boolean }) {
 }
 const info: Record<string, string[]> = {
   "/about": [
-    "About Loopkind",
+    "About LoopKind",
     "We connect households and businesses with local pickup crews. Every collection is weighed, priced and tracked through sorting so you can see how much was recovered.",
   ],
   "/privacy": [
     "Privacy policy",
-    "Google sign-in uses your Google account ID, name, email and profile picture to authenticate you and manage your Loopkind profile. We store account and pickup records in MongoDB Atlas. We use contact details, addresses and uploaded images to coordinate collections. Vercel and Render host the service. Stripe processes test payments. The area map loads from OpenStreetMap. Our built-in guide answers chat questions locally on our server unless you opt into Gemini (18+). Google may review messages and responses and use them for model training. Switching modes starts a new conversation. Keep personal information out of chat. For access or deletion requests, email srfarukahmed@gmail.com.",
+    "Google sign-in uses your Google account ID, name, email and profile picture to authenticate you and manage your LoopKind profile. We store account and pickup records in MongoDB Atlas. We use contact details, addresses and uploaded images to coordinate collections. Vercel and Render host the service. Stripe processes test payments. The area map loads from OpenStreetMap. Our built-in guide answers chat questions locally on our server unless you opt into Gemini (18+). Google may review messages and responses and use them for model training. Switching modes starts a new conversation. Keep personal information out of chat. For access or deletion requests, email srfarukahmed@gmail.com.",
   ],
   "/terms": [
     "Terms and conditions",
@@ -316,7 +323,7 @@ export function Public({
           <p>
             Doorstep pickup and recycling for homes and businesses across Dhaka.
           </p>
-          © {new Date().getFullYear()} Loopkind
+          © {new Date().getFullYear()} LoopKind
         </div>
         <div className="flowColumn">
           {links}
@@ -332,8 +339,9 @@ export function Public({
           ))}
         </div>
         <div className="flowColumn">
+          <b>Contact us</b>
           <a href={"mailto:" + email}>{email}</a>
-          <a href={"tel:" + phone.replace(/[^+0-9]/g, "")}>{phone}</a>
+          <a href={"tel:" + dialNumber}>{phone}</a>
           <a
             href={
               process.env.NEXT_PUBLIC_FACEBOOK_URL ||
