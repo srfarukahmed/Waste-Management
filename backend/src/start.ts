@@ -14,36 +14,6 @@ if (mode === "all" && process.env.INITIAL_ADMIN) {
   }
   delete process.env.INITIAL_ADMIN;
 }
-// A single transaction updates both existing identities and their pickup snapshots.
-if (mode === "all" && process.env.LOOPKIND_LOGIN_MOVE) {
-  const { db, users, Pickup } = await import("./db.js");
-  const { ObjectId } = await import("mongodb");
-  const { z } = await import("zod");
-  const move = z.object({
-    id: z.string().regex(/^[a-f0-9]{24}$/),
-    from: z.email().endsWith("@loopkind.example"),
-    role: z.enum(["customer", "operator"]),
-    to: z.email()
-  });
-  const moves = z.array(move).length(2).parse(JSON.parse(process.env.LOOPKIND_LOGIN_MOVE));
-  const session = db.client.startSession();
-  try {
-    await session.withTransaction(async () => {
-      for (const {id, from, role, to} of moves) {
-        const _id = new ObjectId(id);
-        if (to !== role + "@loopkind.com") throw Error("Unexpected destination");
-        const current = await users.findOne({_id,role,active:true},{session});
-        if (current?.email===to) continue;
-        if (current?.email!==from || await users.findOne({email:to},{session})) throw Error("Identity conflict");
-        if (await db.collection("account").findOne({userId:_id,providerId:{$ne:"credential"}},{session})) throw Error("Social login present");
-        await users.updateOne({_id,role,email:from},{$set:{email:to,emailVerified:false,updatedAt:new Date()}},{session});
-        await Pickup.collection.updateMany({[role+".id"]:id,[role+".email"]:from},{$set:{[role+".email"]:to}},{session});
-        await db.collection("session").deleteMany({userId:_id},{session});
-      }
-    });
-    console.log("LoopKind login move complete");
-  } finally {await session.endSession()}
-}
 const pools: Pools = {
   identity: [],
   operations: [],
