@@ -668,3 +668,21 @@ footer .brand svg {
     right: 10px;
   }
 }
+
+@media (max-width: 365px) {
+  header {
+    gap: 4px;
+  }
+  header .brand {
+    font-size: 17px;
+    gap: 4px;
+  }
+  header .row {
+    gap: 4px;
+    font-size: 13px;
+  }
+  header .row .btn {
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+}
