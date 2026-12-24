@@ -522,3 +522,105 @@ main:not(.flowColumn) .cards .panel:hover {
     font-size: 13px;
   }
 }
+
+.directoryLink {
+  color: var(--accent);
+  font-weight: 650;
+  align-self: flex-start;
+}
+.directory .roleCounts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.directory .roleCounts button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 10px;
+  text-align: left;
+  align-items: center;
+  justify-items: start;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  color: var(--text);
+  padding: 16px;
+  white-space: normal;
+  min-width: 0;
+}
+.directory .roleCounts button[aria-pressed="true"] {
+  background: var(--wash);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.directory .roleCounts strong {
+  font-size: 26px;
+}
+.directory small {
+  display: block;
+  color: var(--sub);
+  font-size: 13px;
+}
+.peopleTools,
+.personLine {
+  display: grid;
+  gap: 12px;
+  align-items: center;
+}
+.peopleTools {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+.personLine {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
+  overflow-wrap: anywhere;
+}
+.personLine > small {
+  grid-column: 1/-1;
+}
+.personLine .row {
+  gap: 7px;
+}
+.personLine button {
+  padding: 8px 14px;
+}
+@media (max-width: 1000px) {
+  .peopleTools,
+  .personLine {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .personLine .row {
+    grid-column: 1/-1;
+  }
+  .directory .roleCounts button {
+    grid-template-columns: 1fr;
+    padding: 12px;
+  }
+}
+@media (max-width: 580px) {
+  .directory .roleCounts {
+    gap: 5px;
+  }
+  .directory .roleCounts button {
+    font-size: 12px;
+    padding: 9px 4px;
+    justify-items: center;
+    gap: 4px;
+  }
+  .directory .roleCounts small {
+    font-size: 11px;
+  }
+  .personLine {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .peopleTools input,
+  .peopleTools select {
+    grid-column: 1/-1;
+  }
+  .peopleTools button {
+    font-size: 13px;
+    padding-inline: 6px;
+  }
+}

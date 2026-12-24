@@ -1,6 +1,10 @@
 # ReLoop
 
-The fee is the sum of actual kilograms times each saved rate, with a minimum of ৳70 per pickup. When the measured subtotal falls below ৳70, the customer must confirm the minimum before checkout. Previous finalized bills and historical payments are unchanged. Finish open assignments or reassign them before collection to deactivate an operator.
+For new pickups, the server adds the products of measured kilograms and the rates saved at booking, then rounds the total to two decimal places. There is no minimum pickup fee. Stripe can decline charges below the equivalent of USD 0.50 for this sandbox. ReLoop leaves declined bills unpaid without increasing their value. Existing bookings with saved minimums keep their original terms and consent requirements. Previous finalized bills and historical payments are unchanged. Finish open assignments or reassign them before collection to deactivate an operator.
+
+### Account management
+
+Use /admin/accounts to see role totals and search by name, email or phone. The first administrator is created by the server setup script. Existing administrators must confirm their own password to manage other administrators. Email and role are fixed after creation. Use Profile for your own details. Resolve active pickups before deactivating someone. Accounts linked to pickup history are retained. The Operators page still provides assignment statistics.
 
 Smart waste pickup and recycling for customers, operators and administrators. Use Node 24 and npm. The Next.js App Router client is in frontend. The TypeScript Express services, MongoDB models, payment verification, reports and tests are in backend.
 

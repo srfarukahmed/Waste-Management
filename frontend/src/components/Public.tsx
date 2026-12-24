@@ -106,7 +106,7 @@ const info: Record<string, string[]> = {
   ],
   "/terms": [
     "Terms and conditions",
-    "Book only accepted materials and provide accurate details. Estimates use your requested weights. Final charges use measured weights and the rates saved at booking, subject to the minimum per pickup shown at review. You can cancel before collection begins.",
+    "Book only accepted materials and provide accurate details. Estimates use your requested weights. Final charges use measured weights and the rates saved at booking. Stripe may decline bills below the equivalent of US$0.50. You can cancel before collection begins.",
   ],
   "/403": ["Access denied", "Your account cannot open this page."],
   "/401": ["Unauthorized", "Please log in to continue."],

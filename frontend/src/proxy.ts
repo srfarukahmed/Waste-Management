@@ -24,6 +24,7 @@ const dashboardPaths = new Set([
   "/admin/dashboard",
   "/admin/categories",
   "/admin/areas",
+  "/admin/accounts",
   "/admin/operators",
   "/admin/centers",
   ...["/dashboard", "/operator/dashboard", "/admin/dashboard"].flatMap((d) => [

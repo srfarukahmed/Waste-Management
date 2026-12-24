@@ -1,5 +1,5 @@
 import { api, type Data } from "./lib";
-const key = "loopkind:public-catalog:v2";
+const key = "loopkind:public-catalog:v3";
 // Only the anonymous, public catalogue is reusable. Booking and checkout always
 // use the authenticated dashboard response and server-side prices.
 export function cachedCatalog(): { data: Data; fresh: boolean } | undefined {

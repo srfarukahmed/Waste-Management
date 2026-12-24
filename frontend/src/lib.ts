@@ -63,8 +63,10 @@ export interface Ticket {
     status: string;
   }[];
 }
+export const stripeLimit =
+  "Stripe may decline payments below the equivalent of US$0.50. The taka limit varies with exchange rates. We never round your bill up to meet it.";
 export type Data = {
-  minimumFee?: number;
+  directory?: Person[];
   maxFee?: number;
   version?: string;
   viewer?: Person;

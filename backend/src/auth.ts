@@ -60,7 +60,10 @@ export const credentials = z.object({
   phone,
   password: z.string().min(8).max(128),
 });
-export async function provision(input: unknown, role: "operator" | "admin") {
+export async function provision(
+  input: unknown,
+  role: "operator" | "admin" | "customer",
+) {
   const body = credentials.parse(input);
   const result = await auth.api.signUpEmail({ body });
   check(result.user.id && result.token, "Account already exists", 409);

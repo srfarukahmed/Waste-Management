@@ -1,3 +1,4 @@
+import { stripeLimit } from "../lib";
 import { notifyUpdate } from "../sync";
 import { AreaMap } from "./AreaMap";
 import { useState } from "react";
@@ -30,7 +31,6 @@ export function Booking({ data }: { data: Data }) {
         items.map((x) => ({ kg: Number(review[x.id]), price: x.price })),
       )
     : 0;
-  const minimum = data.minimumFee ?? 0;
   if (!data.categories.length || !data.areas.length)
     return (
       <section className="panel">
@@ -93,12 +93,9 @@ export function Booking({ data }: { data: Data }) {
           </label>
         ))}
         <h3>2. Estimate quantity</h3>
-        {minimum > 0 && (
-          <small>
-            Minimum {money(minimum)} per pickup across all materials · Maximum{" "}
-            {money(data.maxFee ?? 999999.99)}
-          </small>
-        )}
+        <small>
+          Maximum {money(data.maxFee ?? 999999.99)} per pickup · {stripeLimit}
+        </small>
         {items.map((x) => (
           <fieldset key={x.id}>
             <Field name={x.id} title={x.name + " (kg)"} type="number" />
@@ -127,9 +124,9 @@ export function Booking({ data }: { data: Data }) {
             </p>
           ))}
           <small>
-            By weight {money(subtotal)} · Minimum per pickup {money(minimum)}
+            Final fee uses measured weights and saved rates. {stripeLimit}
           </small>
-          <b>Estimate {money(Math.max(minimum, subtotal))}</b>
+          <b>Estimate {money(subtotal)}</b>
           <p>
             {review.address},{" "}
             {choices(data.areas).find((x) => x[0] === review.area)?.[1]} ·{" "}
@@ -303,8 +300,8 @@ export function Detail({
       {op && s === "SCHEDULED" && (
         <Form submit="Record collection" action={send("collect")}>
           <small>
-            Maximum {money(data.maxFee ?? 999999.99)} per pickup · Minimum{" "}
-            {money(r.minimumFee ?? data.minimumFee)}
+            Maximum {money(data.maxFee ?? 999999.99)} per pickup{" "}
+            {r.minimumFee != null && <> · Minimum {money(r.minimumFee)}</>}
           </small>
           {r.items.map((i) => (
             <Field
@@ -336,6 +333,7 @@ export function Detail({
             }
             action={send("pay")}
           >
+            <small>{stripeLimit}</small>
             {r.minimumFee != null && actualSubtotal < r.minimumFee && (
               <label className="minimumConsent">
                 <input

@@ -123,7 +123,6 @@ export const weight = z
   );
 export const positive = weight.refine((x) => x > 0);
 export const units = (x: number) => Math.round(x * 100);
-export const minimumFee = 70;
 export const maxFee = 999999.99;
 export const fee = (items: any[], key: string) =>
   Math.round(
@@ -156,6 +155,18 @@ export async function save(
   if (r.history.at(-1)?.status !== status)
     r.history.push({ status, at: new Date() });
   await mongoose.connection.transaction(async (session) => {
+    if (status === "REQUESTED") {
+      const customer = await users.updateOne(
+        {
+          _id: new mongoose.Types.ObjectId(r.customer.id),
+          role: "customer",
+          active: { $ne: false },
+        },
+        { $inc: { bookingRevision: 1 } },
+        { session },
+      );
+      check(customer.matchedCount, "Customer unavailable", 409);
+    }
     if (status === "APPROVED") {
       // Serialize assignment against operator retirement on the same user document.
       const lock = await users.updateOne(

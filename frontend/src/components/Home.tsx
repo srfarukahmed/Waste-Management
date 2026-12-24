@@ -1,3 +1,4 @@
+import { stripeLimit } from "../lib";
 import { motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import {
@@ -143,16 +144,9 @@ export function Estimate({ data, pickup }: { data: Data; pickup: string }) {
             <>
               <span>Estimated fee</span>
               <strong>
-                {money(
-                  Math.max(
-                    data.minimumFee ?? 0,
-                    weightCharge([{ kg: Number(kg), price: item.price }]),
-                  ),
-                )}
+                {money(weightCharge([{ kg: Number(kg), price: item.price }]))}
               </strong>
-              {data.minimumFee != null && (
-                <small>Minimum {money(data.minimumFee)} per pickup</small>
-              )}
+              <small>{stripeLimit}</small>
             </>
           ) : (
             "Enter 0.01 to 10,000 kg, with up to two decimal places"

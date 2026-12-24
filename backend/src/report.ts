@@ -68,6 +68,7 @@ export async function report(u: any) {
       ...(admin
         ? {
             "Total customers": await users.countDocuments({ role: "customer" }),
+            "Total admins": await users.countDocuments({ role: "admin" }),
             "Total operators": await users.countDocuments({ role: "operator" }),
           }
         : {}),

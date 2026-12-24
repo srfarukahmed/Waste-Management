@@ -42,7 +42,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     async (params: any, opts: any) => {
       assert.equal(
         params.line_items[0].price_data.unit_amount,
-        attempts < 2 ? 10000 : 7000,
+        attempts < 2 ? 10000 : checkoutError ? 4 : 7000,
       );
       assert.equal(params.line_items[0].price_data.currency, "bdt");
       if (checkoutError)
@@ -167,6 +167,56 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     customer = await login("customer", true),
     other = await login("other", true);
   assert.equal((await customer("me")).role, "customer");
+  const directory = async () => (await admin("dashboard")).directory;
+  const manage = "manage/accounts";
+  assert.equal((await customer("dashboard")).directory, undefined);
+  await customer(manage, { action: "create", role: "admin" }, 403);
+  const root = (await admin("me")).id;
+  await admin(
+    manage,
+    { action: "remove", role: "admin", id: root, currentPassword: password },
+    409,
+  );
+  await admin(
+    manage,
+    {
+      action: "create",
+      role: "admin",
+      ...account("staff"),
+      currentPassword: "invalid-password",
+    },
+    403,
+  );
+  for (const role of ["customer", "admin"]) {
+    const base = { role, currentPassword: password };
+    await admin(manage, { ...base, action: "create", ...account("staff") });
+    const added = (await directory()).find((p: any) => p.name === "staff");
+    assert.equal(added.role, role);
+    assert.equal(added.password, undefined);
+    const temporary = await login("staff");
+    const target = { ...base, id: added.id };
+    await admin(manage, {
+      ...target,
+      action: "update",
+      name: "Edited",
+      phone: "01700000000",
+      active: "false",
+    });
+    await temporary("me", undefined, 401);
+    await admin(manage, {
+      ...target,
+      action: "update",
+      name: "Edited",
+      phone: "01700000000",
+      active: "true",
+    });
+    assert.equal(
+      (await directory()).find((p: any) => p.id === added.id).phone,
+      "01700000000",
+    );
+    await admin(manage, { ...target, action: "remove" });
+    assert.ok(!(await directory()).some((p: any) => p.id === added.id));
+  }
   await request("dashboard", undefined, "", "", 401);
   await request(
     "register",
@@ -207,7 +257,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   const quote = await request("assistant", {
     messages: [{ role: "user", text: "৩ কেজি কাগজ" }],
   });
-  assert.ok(quote.data.text.includes("3 kg ≈ ৳70.00"));
+  assert.ok(quote.data.text.includes("3 kg ≈ ৳60.00"));
   const booking = {
     date,
     slot,
@@ -229,6 +279,11 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   await customer("requests", booking, 400);
   await create("areas", { ...data.areas[0], active: "true" });
   const { id } = await customer("requests", booking, 201);
+  await admin(
+    manage,
+    { id: (await customer("me")).id, role: "customer", action: "remove" },
+    409,
+  );
   const path = "requests/" + id + "/";
   assert.equal((await Pickup.findById(id))!.estimated, 80);
   await customer(path + "access");
@@ -534,7 +589,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   assert.equal(report["Collections by area"][0].value, 1);
   assert.equal(report["Monthly collection (kg)"][0].value, 5);
   assert.equal(report["Weight by category (kg)"].length, 2);
-  // Tiny bookings use one pickup minimum, preserving actual weights and saved prices.
+  // New bookings have no floor. A rejected tiny bill must stay unpaid.
   await create("categories", { ...b, active: "true", price: 2 });
   const tiny = await customer(
     "requests",
@@ -546,29 +601,44 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   await second(tinyPath + "schedule", { date, slot });
   await second(tinyPath + "collect", { [b.id]: 0.02, final: 1 });
   const small = await Pickup.findById(tiny.id);
-  assert.equal(small!.estimated, 70);
-  assert.equal(small!.final, 70);
+  assert.equal(small!.estimated, 0.04);
+  assert.equal(small!.final, 0.04);
   assert.equal(small!.items[0].actual, 0.02);
   assert.equal(small!.items[0].price, 2);
   await second(tinyPath + "confirm", {});
   assert.equal((await Pickup.findById(tiny.id))!.status, "AWAITING_PAYMENT");
-  await customer(tinyPath + "pay", {}, 400);
-  await customer(tinyPath + "pay", { minimumConsent: "1" }, 400);
-  assert.equal(attempts, 2);
+  assert.equal(small!.minimumFee, undefined);
   for (const reason of [
     "amount_too_small",
     "All types provided in allowed_payment_method_types are invalid",
   ]) {
     checkoutError = reason;
-    await customer(tinyPath + "pay", { minimumConsent: "70" }, 422);
+    await customer(tinyPath + "pay", {}, 422);
     const unchanged = await Pickup.findById(tiny.id);
     assert.equal(unchanged!.payment, "UNPAID");
     assert.equal(unchanged!.transactions.length, 0);
     assert.ok(!unchanged!.minimumAcceptedAt);
   }
   checkoutError = "";
-  await customer(tinyPath + "pay", { minimumConsent: "70" });
-  assert.ok((await Pickup.findById(tiny.id))!.minimumAcceptedAt);
+  // Exercise legacy consent on a separate pre-policy pickup.
+  const legacy = await customer(
+    "requests",
+    { ...booking, items: [{ id: b.id, estimated: 0.02, price: 2 }] },
+    201,
+  );
+  await Pickup.updateOne(
+    { _id: legacy.id },
+    { $set: { minimumFee: 70, estimated: 70 } },
+  );
+  const legacyPath = "requests/" + legacy.id + "/";
+  await admin(legacyPath + "assign", { operator: (await second("me")).id });
+  await second(legacyPath + "schedule", { date, slot });
+  await second(legacyPath + "collect", { [b.id]: 0.02 });
+  await second(legacyPath + "confirm", {});
+  await customer(legacyPath + "pay", {}, 400);
+  await customer(legacyPath + "pay", { minimumConsent: "1" }, 400);
+  await customer(legacyPath + "pay", { minimumConsent: "70" });
+  assert.ok((await Pickup.findById(legacy.id))!.minimumAcceptedAt);
   assert.equal(attempts, 3);
   await create("categories", { ...b, active: "true", price: 20 });
   await create("areas", { name: "Temporary", city: "New City" });
@@ -637,7 +707,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     "Keep paper dry.",
   );
   if (!process.env.UI_TEST) stub.mock.restore();
-  if (process.env.UI_TEST) await (await import("./ui.js")).run(tiny.id);
+  if (process.env.UI_TEST) await (await import("./ui.js")).run(legacy.id);
   Object.assign(session, {
     payment_intent: "pi_minimum",
     status: "complete",
@@ -645,12 +715,12 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   });
   await webhook(200);
   await webhook(200);
-  const paidSmall = await Pickup.findById(tiny.id);
+  const paidSmall = await Pickup.findById(legacy.id);
   assert.equal(paidSmall!.payment, "PAID");
   assert.equal(paidSmall!.transactions.length, 1);
   assert.equal(paidSmall!.transactions[0].amount, 70);
   assert.equal((await customer("dashboard")).stats["Total paid"], 170);
   console.log(
-    "Minimum pickup 0.04 -> 70, consent, verified test webhook and single ledger entry passed",
+    "Exact 0.04, legacy 70, consent, verified test webhook and single ledger entry passed",
   );
 });

@@ -323,7 +323,7 @@ export async function run(tinyId: string) {
     await page.selectOption("select[name=slot]", { index: 1 });
     await page.getByText("Review request", { exact: true }).click();
     await fits();
-    await page.getByText("Estimate ৳70.00", { exact: true }).waitFor();
+    await page.getByText("Estimate ৳40.00", { exact: true }).waitFor();
     await page.getByText("Submit request", { exact: true }).click();
     await page.getByText("Pickup requested successfully.").waitFor();
     await fits();
@@ -348,6 +348,33 @@ export async function run(tinyId: string) {
         await page.waitForURL("**/403");
       }
       if (role === "admin") {
+        await go("/admin/accounts");
+        await page.getByText("customer@example.com", { exact: true }).waitFor();
+        await fits();
+        await page.getByRole("button", { name: "Add customer" }).click();
+        await page.fill("input[name=name]", "Directory test");
+        await page.fill("input[name=email]", "directory@example.com");
+        await page.fill("input[name=phone]", "01700000000");
+        await page.fill("input[name=password]", "Local-test-only-1234");
+        await fits();
+        await page.getByRole("button", { name: "Create account" }).click();
+        const record = page
+          .locator(".personLine")
+          .filter({ hasText: "directory@example.com" });
+        await record.getByRole("button", { name: "Edit" }).click();
+        await page.fill("input[name=name]", "Directory updated");
+        await page.getByRole("button", { name: "Save changes" }).click();
+        await record.getByText("Directory updated").waitFor();
+        await record.getByRole("button", { name: "Delete" }).click();
+        page.once("dialog", (d) => d.accept());
+        await page.getByRole("button", { name: "Delete account" }).click();
+        await record.waitFor({ state: "detached" });
+        await page.getByRole("button", { name: /Admins/ }).click();
+        await page.getByText("admin@example.com", { exact: true }).waitFor();
+        await page.getByRole("button", { name: /Operators/ }).click();
+        await page.getByLabel("Search accounts").fill("second@");
+        await page.getByText("second@example.com", { exact: true }).waitFor();
+        await fits();
         const observer = await browser.newPage();
         await observer.goto("http://localhost:" + port + "/");
         await observer.waitForSelector(".areaPicker");

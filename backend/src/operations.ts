@@ -1,3 +1,4 @@
+import { accounts } from "./accounts.js";
 import express from "express";
 import { ObjectId } from "mongodb";
 import { z } from "zod";
@@ -21,7 +22,6 @@ import {
   positive,
   phone,
   weight,
-  minimumFee,
   maxFee,
   fee,
   units,
@@ -39,7 +39,6 @@ async function catalog(all = false) {
         .toArray()
     ).map(entry);
   return {
-    minimumFee,
     maxFee,
     googleEnabled: Boolean(
       process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
@@ -55,6 +54,7 @@ async function catalog(all = false) {
 }
 app.get("/api/catalog", async (_, res) => res.json(await catalog()));
 app.use(protect);
+app.use(accounts);
 app.get("/api/requests/:id/access", async (req, res) => {
   const found = await Pickup.exists({
     _id: id.parse(req.params.id),
@@ -90,15 +90,22 @@ app.get("/api/dashboard", async (_, res) => {
     report(u),
     catalog(admin),
   ]);
-  res.json({
+  const directory = admin
+    ? (
+        await users
+          .find({ role: { $in: ["customer", "admin", "operator"] } })
+          .sort({ name: 1 })
+          .toArray()
+      ).map(person)
+    : undefined;
+  res.set("Cache-Control", "private, no-store").json({
+    directory,
     viewer: u,
     ...lists,
     ...stats,
     alerts: notifications.map((n) => ({ ...n, eventId: String(n._id) })),
     requests,
-    operators: admin
-      ? (await users.find({ role: "operator" }).toArray()).map(person)
-      : [],
+    operators: directory?.filter((p) => p.role === "operator") ?? [],
   });
 });
 async function retireOperator(
@@ -119,6 +126,9 @@ async function retireOperator(
       "This operator still has open pickups. Reassign them before collection or finish processing first.",
       409,
     );
+    await users.db
+      .collection("session")
+      .deleteMany({ userId: oid }, { session });
     if (used || changes) {
       const updated = await users.updateOne(
         filter,
@@ -127,7 +137,8 @@ async function retireOperator(
       );
       check(updated.matchedCount, "Operator unavailable", 404);
     } else if ((await users.deleteOne(filter, { session })).deletedCount) {
-      for (const col of ["session", "account"])
+      await alerts.deleteMany({ recipient: String(oid) }, { session });
+      for (const col of ["account"])
         await users.db.collection(col).deleteMany({ userId: oid }, { session });
     }
   });
@@ -246,8 +257,7 @@ app.post("/api/requests", only("customer"), async (req, res) => {
     instructions: optional.parse(v.instructions),
     ...schedule(v),
     items,
-    minimumFee,
-    estimated: Math.max(minimumFee, fee(items, "estimated")),
+    estimated: fee(items, "estimated"),
   });
   check(
     r.estimated! <= maxFee,
@@ -305,8 +315,9 @@ app.post("/api/requests/:id/:action", async (req, res) => {
       r.notes = optional.parse(v.notes);
       r.collectedAt = new Date();
       const measured = fee(r.items, "actual");
-      r.minimumFee ??= minimumFee;
-      r.final = Math.max(r.minimumFee, measured);
+      // Respect the price terms of pre-existing bookings only.
+      r.final =
+        r.minimumFee == null ? measured : Math.max(r.minimumFee, measured);
       check(
         r.final <= maxFee,
         "The maximum fee is ৳999,999.99. Check the weights before collection.",

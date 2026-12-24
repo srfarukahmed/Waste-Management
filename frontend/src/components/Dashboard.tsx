@@ -1,3 +1,4 @@
+import { Accounts } from "./Accounts";
 import { useState } from "react";
 import { notifyUpdate } from "../sync";
 import { Overview } from "./Overview";
@@ -239,6 +240,7 @@ export function Dashboard({
         ? ["/operator/recycling"]
         : [
             "/admin/categories",
+            "/admin/accounts",
             "/admin/operators",
             "/admin/areas",
             "/admin/centers",
@@ -277,10 +279,17 @@ export function Dashboard({
           {location.search.includes("welcome") && (
             <b>Signed in successfully.</b>
           )}
+          {role === "admin" && (
+            <a className="directoryLink" href="/admin/accounts">
+              Manage accounts →
+            </a>
+          )}
           <Overview data={data} />
           <h3>Recent requests</h3>
           <List rows={data.requests.slice(0, 5)} root={prefix} />
         </>
+      ) : current === "accounts" ? (
+        <Accounts data={data} user={user} />
       ) : current === "profile" ? (
         <>
           <Form
