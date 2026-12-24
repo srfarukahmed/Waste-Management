@@ -3,7 +3,7 @@ export default function Loading() {
   return (
     <main className="brandLoader" role="status">
       <Recycle size={48} aria-hidden="true" />
-      <strong>LoopKind</strong>
+      <strong>ReLoop</strong>
       <span>Loading…</span>
     </main>
   );

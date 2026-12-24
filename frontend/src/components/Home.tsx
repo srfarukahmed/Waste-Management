@@ -8,7 +8,7 @@ import {
   Recycle,
   Calculator,
 } from "lucide-react";
-import { Data, money } from "../lib";
+import { Data, money, weightCharge } from "../lib";
 
 export function Intro({ data, pickup }: { data: Data; pickup: string }) {
   const reduce = useReducedMotion();
@@ -22,7 +22,7 @@ export function Intro({ data, pickup }: { data: Data; pickup: string }) {
             animate={{ x: 0, opacity: 1 }}
             transition={{ duration: 0.6 }}
             src="/pickup.svg"
-            alt="LoopKind waste collection truck on a neighbourhood pickup"
+            alt="ReLoop waste collection truck on a neighbourhood pickup"
           />
         </div>
         <small>
@@ -142,7 +142,17 @@ export function Estimate({ data, pickup }: { data: Data; pickup: string }) {
           {valid ? (
             <>
               <span>Estimated fee</span>
-              <strong>{money(Number(kg) * item.price)}</strong>
+              <strong>
+                {money(
+                  Math.max(
+                    data.minimumFee ?? 0,
+                    weightCharge([{ kg: Number(kg), price: item.price }]),
+                  ),
+                )}
+              </strong>
+              {data.minimumFee != null && (
+                <small>Minimum {money(data.minimumFee)} per pickup</small>
+              )}
             </>
           ) : (
             "Enter 0.01 to 10,000 kg, with up to two decimal places"

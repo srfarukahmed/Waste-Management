@@ -53,6 +53,8 @@ const schema = new Schema(
     items: [mixed],
     history: [mixed],
     transactions: [mixed],
+    minimumFee: Number,
+    minimumAcceptedAt: Date,
     estimated: Number,
     final: Number,
     collectedAt: Date,
@@ -121,6 +123,8 @@ export const weight = z
   );
 export const positive = weight.refine((x) => x > 0);
 export const units = (x: number) => Math.round(x * 100);
+export const minimumFee = 50;
+export const maxFee = 999999.99;
 export const fee = (items: any[], key: string) =>
   Math.round(
     items.reduce((s, i) => s + units(i.price) * units(i[key]), 0) / 100,
@@ -152,6 +156,19 @@ export async function save(
   if (r.history.at(-1)?.status !== status)
     r.history.push({ status, at: new Date() });
   await mongoose.connection.transaction(async (session) => {
+    if (status === "APPROVED") {
+      // Serialize assignment against operator retirement on the same user document.
+      const lock = await users.updateOne(
+        {
+          _id: new mongoose.Types.ObjectId(r.operator.id),
+          role: "operator",
+          active: true,
+        },
+        { $inc: { assignmentRevision: 1 } },
+        { session },
+      );
+      check(lock.matchedCount, "Choose an active operator", 409);
+    }
     await r.save({ session });
     const admins = await users.find({ role: "admin" }, { session }).toArray();
     const recipients = [

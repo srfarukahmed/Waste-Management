@@ -2,7 +2,17 @@ import { createHmac } from "node:crypto";
 import Stripe from "stripe";
 import express from "express";
 import { protect, only } from "./auth.js";
-import { Pickup, env, check, errors, origin, units, id, save } from "./db.js";
+import {
+  Pickup,
+  env,
+  check,
+  errors,
+  origin,
+  units,
+  fee,
+  id,
+  save,
+} from "./db.js";
 
 export function createBilling(
   stripe = () => {
@@ -131,7 +141,21 @@ export function createBilling(
       // A signed webhook can settle the pickup before the browser returns.
       if (r?.payment === "PAID" && req.body?.result === "returned")
         return res.json({ url: origin + "/dashboard/requests/" + r.id });
-      check(r && r.status === "AWAITING_PAYMENT" && r.final && r.payment !== "PAID", "Payment unavailable");
+      check(
+        r && r.status === "AWAITING_PAYMENT" && r.final && r.payment !== "PAID",
+        "Payment unavailable",
+      );
+      const minimumApplies =
+        r.minimumFee != null && fee(r.items, "actual") < r.minimumFee;
+      if (minimumApplies && !r.minimumAcceptedAt) {
+        check(
+          !req.body?.result &&
+            req.body?.minimumConsent === String(r.minimumFee),
+          "Confirm the minimum pickup charge before continuing",
+          400,
+        );
+        r.minimumAcceptedAt = new Date();
+      }
       const client = stripe(),
         back = origin + "/dashboard/requests/" + r.id;
       // Stable across retries of the same Stripe idempotency key, distinct after expiry.

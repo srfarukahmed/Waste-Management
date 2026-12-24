@@ -5,7 +5,7 @@ export function Brand() {
   return (
     <a className="brand" href="/">
       <Recycle size={32} />
-      LoopKind
+      ReLoop
     </a>
   );
 }
@@ -222,7 +222,7 @@ export function Chat() {
               <Recycle />
             </div>
             <div>
-              <strong>LoopKind Guide</strong>
+              <strong>ReLoop Guide</strong>
               <div>
                 {mode === "gemini"
                   ? "Gemini AI"
@@ -338,7 +338,7 @@ export function Chat() {
       )}
       {!open && (
         <button
-          title="Ask LoopKind"
+          title="Ask ReLoop"
           aria-label="Toggle recycling assistant"
           onClick={() => toggle(true)}
         >

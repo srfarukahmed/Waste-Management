@@ -213,3 +213,40 @@ html[data-theme="dark"] .accessFields button.revealPassword {
   max-width: 75vw;
   box-shadow: 0 6px 28px #1112;
 }
+
+.accessBackdrop {
+  background:
+    radial-gradient(ellipse 48% 85% at 16% 64%, #12dca34d, transparent 85%),
+    radial-gradient(ellipse 52% 80% at 85% 80%, #34aeff40, transparent 85%),
+    radial-gradient(ellipse 43% 67% at 72% 6%, #a481fd38, transparent 88%),
+    linear-gradient(112deg, #e0f8ef, #f4f5ff 75%, #e3f5fc);
+  display: flow-root;
+}
+[data-theme="dark"] .accessBackdrop {
+  background:
+    radial-gradient(ellipse at 16% 55%, #08796088, transparent 56%),
+    radial-gradient(ellipse at 90% 45%, #42438a66, transparent 57%), #081b24;
+}
+.accessBackdrop .accessPage {
+  margin: 0 auto;
+}
+.accessBackdrop .accessFields {
+  background: linear-gradient(145deg, #12dca312, #34aeff0d 50%, #a481fd1c);
+}
+.minimumConsent {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  line-height: 1.5;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+}
+.minimumConsent input[type="checkbox"] {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0;
+  accent-color: var(--accent);
+}

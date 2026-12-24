@@ -1,7 +1,16 @@
 import { notifyUpdate } from "../sync";
 import { AreaMap } from "./AreaMap";
 import { useState } from "react";
-import { api, Data, Entry, label, money, Person, Ticket } from "../lib";
+import {
+  api,
+  Data,
+  Entry,
+  label,
+  money,
+  weightCharge,
+  Person,
+  Ticket,
+} from "../lib";
 import { Field, Form, Upload } from "./Common";
 const choices = (list: Entry[]): [string, string][] =>
   list
@@ -16,6 +25,12 @@ export function Booking({ data }: { data: Data }) {
   const [selected, set] = useState<string[]>([]),
     [review, show] = useState<Record<string, string>>();
   const items = data.categories.filter((x) => selected.includes(x.id));
+  const subtotal = review
+    ? weightCharge(
+        items.map((x) => ({ kg: Number(review[x.id]), price: x.price })),
+      )
+    : 0;
+  const minimum = data.minimumFee ?? 0;
   if (!data.categories.length || !data.areas.length)
     return (
       <section className="panel">
@@ -31,6 +46,14 @@ export function Booking({ data }: { data: Data }) {
         if (items.length > 50)
           throw Error("Select up to 50 materials per request.");
         if (!review) {
+          if (
+            weightCharge(
+              items.map((x) => ({ kg: Number(v[x.id]), price: x.price })),
+            ) > (data.maxFee ?? 999999.99)
+          )
+            throw Error(
+              "Split this pickup into smaller requests. The maximum fee is ৳999,999.99",
+            );
           show(v);
           return;
         }
@@ -70,6 +93,12 @@ export function Booking({ data }: { data: Data }) {
           </label>
         ))}
         <h3>2. Estimate quantity</h3>
+        {minimum > 0 && (
+          <small>
+            Minimum {money(minimum)} per pickup across all materials · Maximum{" "}
+            {money(data.maxFee ?? 999999.99)}
+          </small>
+        )}
         {items.map((x) => (
           <fieldset key={x.id}>
             <Field name={x.id} title={x.name + " (kg)"} type="number" />
@@ -97,20 +126,10 @@ export function Booking({ data }: { data: Data }) {
               {review["n" + x.id]}
             </p>
           ))}
-          <b>
-            Estimate{" "}
-            {money(
-              Math.round(
-                items.reduce(
-                  (n, x) =>
-                    n +
-                    Math.round(Number(review[x.id]) * 100) *
-                      Math.round(x.price * 100),
-                  0,
-                ) / 100,
-              ) / 100,
-            )}
-          </b>
+          <small>
+            By weight {money(subtotal)} · Minimum per pickup {money(minimum)}
+          </small>
+          <b>Estimate {money(Math.max(minimum, subtotal))}</b>
           <p>
             {review.address},{" "}
             {choices(data.areas).find((x) => x[0] === review.area)?.[1]} ·{" "}
@@ -159,6 +178,9 @@ export function Detail({
     if (result.url) location.assign(result.url);
     else notifyUpdate("Request updated");
   };
+  const actualSubtotal = weightCharge(
+    r.items.map((i) => ({ price: i.price, kg: i.actual ?? 0 })),
+  );
   const q = new URLSearchParams(location.search);
   return (
     <div className="flowColumn">
@@ -224,6 +246,14 @@ export function Detail({
             </p>
           </section>
         )}
+        {r.minimumFee != null && (
+          <small>
+            Minimum per pickup {money(r.minimumFee)}
+            {r.final != null && actualSubtotal < r.minimumFee && (
+              <> · By weight {money(actualSubtotal)} · Minimum applied</>
+            )}
+          </small>
+        )}
         <b>
           Estimate {money(r.estimated)} · Final fee {money(r.final)}
         </b>
@@ -272,6 +302,10 @@ export function Detail({
       )}
       {op && s === "SCHEDULED" && (
         <Form submit="Record collection" action={send("collect")}>
+          <small>
+            Maximum {money(data.maxFee ?? 999999.99)} per pickup · Minimum{" "}
+            {money(r.minimumFee ?? data.minimumFee)}
+          </small>
           {r.items.map((i) => (
             <Field
               key={i.id}
@@ -302,6 +336,21 @@ export function Detail({
             }
             action={send("pay")}
           >
+            {r.minimumFee != null && actualSubtotal < r.minimumFee && (
+              <label className="minimumConsent">
+                <input
+                  type="checkbox"
+                  name="minimumConsent"
+                  value={String(r.minimumFee)}
+                  required
+                />
+                <span>
+                  My weight-based fee is {money(actualSubtotal)}. I agree to pay
+                  the minimum pickup charge of{" "}
+                  <strong>{money(r.minimumFee)}</strong>.
+                </span>
+              </label>
+            )}
             Stripe test checkout · {money(r.final)} · Use test cards only.
           </Form>
         ) : (

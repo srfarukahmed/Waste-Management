@@ -6,7 +6,7 @@ import "./refinements.css";
 import "./access.css";
 
 export const metadata = {
-  title: "LoopKind • Collection & recycling",
+  title: "ReLoop • Collection & recycling",
   description: "Book a pickup and follow your materials through recycling.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {

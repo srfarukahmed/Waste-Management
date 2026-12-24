@@ -40,4 +40,4 @@ for (const name of Object.keys(pools) as (keyof Pools)[]) {
 }
 if (mode === "gateway" || mode === "all")
   gateway(pools).listen(port, "0.0.0.0");
-console.log("LoopKind", mode, port);
+console.log("ReLoop", mode, port);

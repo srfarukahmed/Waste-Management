@@ -1,4 +1,4 @@
-import { records } from "./db.js";
+import { minimumFee, records } from "./db.js";
 type Message = { role: string; text: string };
 const tips = [
   [
@@ -44,6 +44,11 @@ export async function guide(messages: Message[]) {
     .find({ active: true, kind: "categories" })
     .sort({ name: 1 })
     .toArray();
+  const minimum = say(
+    "Minimum per pickup: ৳" + minimumFee,
+    "প্রতি পিকআপে ন্যূনতম চার্জ ৳" + minimumFee,
+  );
+  if (/minimum|ন্যূনতম/i.test(q)) return minimum;
   const rates = cats.map((c) => c.name + " · ৳" + c.price + "/kg").join("\n");
   const booking = say(
     "Open Dashboard → Request pickup. Select materials, enter kg, address, area and a preferred slot, then review and submit. An operator confirms the schedule after approval. Your final fee uses the measured weight and the rate saved at booking.",
@@ -64,7 +69,7 @@ export async function guide(messages: Message[]) {
       (areas.map((a) => a.name).join(" · ") || "—")
     );
   if (/book a|schedule|request|pickup|পিকআপ|বুকিং|সংগ্রহ/i.test(q))
-    return booking;
+    return booking + "\n" + minimum;
   if (/reduce|reuse|কমাব|কমানো/i.test(q))
     return say(
       "Carry a refillable bottle, choose reusable bags, repair before replacing, and separate dry recyclables from food.",
@@ -80,7 +85,9 @@ export async function guide(messages: Message[]) {
       : undefined);
   if (topic) {
     const c = cats.find((c) => topic[0].test(c.name));
-    const normalized = q.replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
+    const normalized = q.replace(/[০-৯]/g, (d) =>
+      String(d.charCodeAt(0) - 0x09e6),
+    );
     const kg = Number(normalized.match(/(\d+(?:\.\d+)?)\s*(?:kg|কেজি)/i)?.[1]);
     return (
       (c
@@ -89,10 +96,15 @@ export async function guide(messages: Message[]) {
           c.price +
           "/kg" +
           (kg > 0 && kg <= 100000
-            ? "\n" + kg + " kg ≈ ৳" + (kg * c.price).toFixed(2)
+            ? "\n" +
+              kg +
+              " kg ≈ ৳" +
+              Math.max(minimumFee, kg * c.price).toFixed(2)
             : "") +
           "\n" +
-          c.examples
+          c.examples +
+          "\n" +
+          minimum
         : say(
             "This material is not currently listed.",
             "এই উপকরণটি এখন তালিকায় নেই।",
@@ -107,6 +119,8 @@ export async function guide(messages: Message[]) {
       "গ্রহণযোগ্য বর্জ্যের তালিকা। ধরন, এলাকা বা পিকআপ নিয়ে প্রশ্ন করুন।",
     ) +
     "\n\n" +
+    minimum +
+    "\n" +
     (rates ||
       say("No active materials yet.", "আপাতত কোনো উপকরণ তালিকাভুক্ত নেই।"))
   );

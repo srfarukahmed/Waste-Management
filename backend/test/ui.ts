@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import assert from "node:assert/strict";
-export async function run() {
+export async function run(tinyId: string) {
   const port = Number(process.env.TEST_WEB_PORT || 3000);
   const next = createRequire(import.meta.url)(
     "../../frontend/node_modules/next",
@@ -64,9 +64,9 @@ export async function run() {
       .locator("img.cover")
       .first()
       .evaluate((img: HTMLImageElement) => img.decode());
-    assert.match(await page.title(), /^LoopKind /);
-    assert.equal(await page.locator("header .brand").innerText(), "LoopKind");
-    assert.equal(await page.locator("footer .brand").innerText(), "LoopKind");
+    assert.match(await page.title(), /^ReLoop /);
+    assert.equal(await page.locator("header .brand").innerText(), "ReLoop");
+    assert.equal(await page.locator("footer .brand").innerText(), "ReLoop");
     const footer = page.locator("footer");
     const email =
       process.env.NEXT_PUBLIC_CONTACT_EMAIL || "srfarukahmed@gmail.com";
@@ -180,7 +180,7 @@ export async function run() {
     await page
       .getByRole("button", { name: "Toggle recycling assistant" })
       .click();
-    await page.getByText("LoopKind Guide", { exact: true }).waitFor();
+    await page.getByText("ReLoop Guide", { exact: true }).waitFor();
     const options = page.getByRole("button", {
       name: /Gemini & quick questions/,
     });
@@ -293,6 +293,26 @@ export async function run() {
     assert.equal(await page.getByText("View details · pi_test").count(), 0);
     await page.selectOption('select[aria-label="payment"]', "PAID");
     await page.getByText("View details · pi_test").waitFor();
+    for (const bad of [
+      "/dashboard/bad",
+      "/admin/not-a-tab",
+      "/operator/requests/bad",
+      "/dashboard/requests/000000000000000000000000",
+    ]) {
+      const res = await page.request.get("http://localhost:" + port + bad);
+      assert.equal(res.status(), 404, bad);
+    }
+    await go("/dashboard/requests/" + tinyId);
+    const consent = page.locator('input[name="minimumConsent"]');
+    await consent.waitFor();
+    assert.equal(await consent.isChecked(), false);
+    const valid = () =>
+      consent.evaluate((el: HTMLInputElement) => el.checkValidity());
+    assert.equal(await valid(), false);
+    await consent.check();
+    assert.ok(await valid());
+    assert.equal(await consent.inputValue(), "50");
+    await fits();
     await go("/dashboard/request-pickup");
     await fits();
     await page.check("input[type=checkbox]");
@@ -303,6 +323,7 @@ export async function run() {
     await page.selectOption("select[name=slot]", { index: 1 });
     await page.getByText("Review request", { exact: true }).click();
     await fits();
+    await page.getByText("Estimate ৳50.00", { exact: true }).waitFor();
     await page.getByText("Submit request", { exact: true }).click();
     await page.getByText("Pickup requested successfully.").waitFor();
     await fits();

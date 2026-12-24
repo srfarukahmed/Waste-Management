@@ -72,142 +72,149 @@ export function AuthPanel({
     }
   }
   return (
-    <main className="accessPage">
-      <motion.div
-        initial={reduce ? false : { opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35 }}
-        className="accessFrame"
-      >
-        <div className="accessArt">
-          <span>
-            <Recycle size={22} /> LoopKind
-          </span>
-          <h3>
-            {register
-              ? "A cleaner Dhaka starts at your door"
-              : "Every pickup tells a story"}
-          </h3>
-          <p>
-            {register
-              ? "Arrange your first collection and see where each kilo goes"
-              : "Check your next collection, review your payments and follow your recycling progress"}
-          </p>
-          <img src="/pickup.svg" alt="Doorstep recycling collection in Dhaka" />
-        </div>
-        <div className="accessFields">
-          <h2>{register ? "Create your account" : "Welcome back"}</h2>
-          <p>
-            {register
-              ? "Register to request a pickup"
-              : "Sign in to your LoopKind account"}
-          </p>
-          {google && (
-            <>
-              <button
-                className="googleSign"
-                disabled={pending}
-                onClick={startGoogle}
-              >
-                <GoogleMark />
-                {pending ? "Connecting…" : "Continue with Google"}
-              </button>
-              <div className="accessDivider">or use email</div>
-            </>
-          )}
-          {error && <p role="alert">{error}</p>}
-          <Form
-            submit={register ? "Register" : "Login"}
-            action={async (v) => {
-              fail("");
-              await api(
-                register ? "/register" : "/auth/sign-in/email",
-                v,
-                false,
-              );
-              location.assign("/welcome");
-            }}
-          >
-            {register && (
-              <div className="accessPair">
-                <label>
-                  Full name
-                  <span>
-                    <UserRound />
-                    <input
-                      autoComplete="name"
-                      name="name"
-                      placeholder="Your name"
-                      pattern={String.raw`.*\S.*`}
-                      maxLength={500}
-                      required
-                    />
-                  </span>
-                </label>
-                <label>
-                  Phone number
-                  <span>
-                    <Phone />
-                    <input
-                      autoComplete="tel"
-                      type="tel"
-                      name="phone"
-                      placeholder="01XXXXXXXXX"
-                      pattern={String.raw`(?=(?:\D*\d){7})[+0-9 \(\)\-]{7,20}`}
-                      required
-                    />
-                  </span>
-                </label>
-              </div>
-            )}
-            <label>
-              Email address
-              <span>
-                <Mail />
-                <input
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="you@example.com"
-                  required
-                />
-              </span>
-            </label>
-            <label>
-              Password
-              <span>
-                <LockKeyhole />
-                <input
-                  name="password"
-                  autoComplete={register ? "new-password" : "current-password"}
-                  type={show ? "text" : "password"}
-                  placeholder={
-                    register ? "At least 8 characters" : "Enter your password"
-                  }
-                  required
-                  minLength={8}
-                  maxLength={128}
-                />
-                <button
-                  className="revealPassword"
-                  type="button"
-                  aria-label={show ? "Hide password" : "Show password"}
-                  onClick={() => reveal(!show)}
-                >
-                  {show ? <EyeOff /> : <Eye />}
-                </button>
-              </span>
-            </label>
-          </Form>
-          <div className="accessSwitch">
-            {register ? "Already have an account?" : "New to LoopKind?"}{" "}
-            <a href={register ? "/login" : "/register"}>
-              {register ? "Login" : "Create an account"}{" "}
-              <ArrowRight size={15} />
-            </a>
+    <div className="accessBackdrop">
+      <main className="accessPage">
+        <motion.div
+          initial={reduce ? false : { opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35 }}
+          className="accessFrame"
+        >
+          <div className="accessArt">
+            <span>
+              <Recycle size={22} /> ReLoop
+            </span>
+            <h3>
+              {register
+                ? "A cleaner Dhaka starts at your door"
+                : "Every pickup tells a story"}
+            </h3>
+            <p>
+              {register
+                ? "Arrange your first collection and see where each kilo goes"
+                : "Check your next collection, review your payments and follow your recycling progress"}
+            </p>
+            <img
+              src="/pickup.svg"
+              alt="Doorstep recycling collection in Dhaka"
+            />
           </div>
-        </div>
-      </motion.div>
-    </main>
+          <div className="accessFields">
+            <h2>{register ? "Create your account" : "Welcome back"}</h2>
+            <p>
+              {register
+                ? "Register to request a pickup"
+                : "Sign in to your ReLoop account"}
+            </p>
+            {google && (
+              <>
+                <button
+                  className="googleSign"
+                  disabled={pending}
+                  onClick={startGoogle}
+                >
+                  <GoogleMark />
+                  {pending ? "Connecting…" : "Continue with Google"}
+                </button>
+                <div className="accessDivider">or use email</div>
+              </>
+            )}
+            {error && <p role="alert">{error}</p>}
+            <Form
+              submit={register ? "Register" : "Login"}
+              action={async (v) => {
+                fail("");
+                await api(
+                  register ? "/register" : "/auth/sign-in/email",
+                  v,
+                  false,
+                );
+                location.assign("/welcome");
+              }}
+            >
+              {register && (
+                <div className="accessPair">
+                  <label>
+                    Full name
+                    <span>
+                      <UserRound />
+                      <input
+                        autoComplete="name"
+                        name="name"
+                        placeholder="Your name"
+                        pattern={String.raw`.*\S.*`}
+                        maxLength={500}
+                        required
+                      />
+                    </span>
+                  </label>
+                  <label>
+                    Phone number
+                    <span>
+                      <Phone />
+                      <input
+                        autoComplete="tel"
+                        type="tel"
+                        name="phone"
+                        placeholder="01XXXXXXXXX"
+                        pattern={String.raw`(?=(?:\D*\d){7})[+0-9 \(\)\-]{7,20}`}
+                        required
+                      />
+                    </span>
+                  </label>
+                </div>
+              )}
+              <label>
+                Email address
+                <span>
+                  <Mail />
+                  <input
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    required
+                  />
+                </span>
+              </label>
+              <label>
+                Password
+                <span>
+                  <LockKeyhole />
+                  <input
+                    name="password"
+                    autoComplete={
+                      register ? "new-password" : "current-password"
+                    }
+                    type={show ? "text" : "password"}
+                    placeholder={
+                      register ? "At least 8 characters" : "Enter your password"
+                    }
+                    required
+                    minLength={8}
+                    maxLength={128}
+                  />
+                  <button
+                    className="revealPassword"
+                    type="button"
+                    aria-label={show ? "Hide password" : "Show password"}
+                    onClick={() => reveal(!show)}
+                  >
+                    {show ? <EyeOff /> : <Eye />}
+                  </button>
+                </span>
+              </label>
+            </Form>
+            <div className="accessSwitch">
+              {register ? "Already have an account?" : "New to ReLoop?"}{" "}
+              <a href={register ? "/login" : "/register"}>
+                {register ? "Login" : "Create an account"}{" "}
+                <ArrowRight size={15} />
+              </a>
+            </div>
+          </div>
+        </motion.div>
+      </main>
+    </div>
   );
 }

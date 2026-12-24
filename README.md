@@ -1,4 +1,6 @@
-# LoopKind
+# ReLoop
+
+The fee is the sum of actual kilograms times each saved rate, with a minimum of ৳50 per pickup. When the measured subtotal falls below ৳50, the customer must confirm the minimum before checkout. Previous finalized bills and historical payments are unchanged. Finish open assignments or reassign them before collection to deactivate an operator.
 
 Smart waste pickup and recycling for customers, operators and administrators. Use Node 24 and npm. The Next.js App Router client is in frontend. The TypeScript Express services, MongoDB models, payment verification, reports and tests are in backend.
 

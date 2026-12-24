@@ -21,6 +21,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     APP_URL: app,
     DEMO_IMAGES: "1",
     CLOUDINARY_API_SECRET: "",
+    STRIPE_SECRET_KEY: "sk_test_fixture",
     STRIPE_WEBHOOK_SECRET: "whsec_fixture",
     MONGODB_URI: mongo.getUri("test"),
     BETTER_AUTH_SECRET: randomBytes(40).toString("hex"),
@@ -38,7 +39,10 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     fixture.checkout.sessions,
     "create",
     async (params: any, opts: any) => {
-      assert.equal(params.line_items[0].price_data.unit_amount, 1000);
+      assert.equal(
+        params.line_items[0].price_data.unit_amount,
+        attempts < 2 ? 10000 : 5000,
+      );
       assert.equal(params.line_items[0].price_data.currency, "bdt");
       assert.ok(!keys.has(opts.idempotencyKey));
       keys.add(opts.idempotencyKey);
@@ -50,7 +54,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
         intentMetadata: params.payment_intent_data.metadata,
         metadata: params.metadata,
         mode: "payment",
-        amount_total: 1000,
+        amount_total: params.line_items[0].price_data.unit_amount,
         currency: "bdt",
         status: "open",
         payment_status: "unpaid",
@@ -190,7 +194,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
           .toBuffer(),
       ),
       examples: "Test",
-      price: 2,
+      price: 20,
     });
   const data = await admin("dashboard");
   const [a, b] = data.categories,
@@ -200,13 +204,13 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   const quote = await request("assistant", {
     messages: [{ role: "user", text: "৩ কেজি কাগজ" }],
   });
-  assert.ok(quote.data.text.includes("3 kg ≈ ৳6.00"));
+  assert.ok(quote.data.text.includes("3 kg ≈ ৳60.00"));
   const booking = {
     date,
     slot,
     address: "1 Test St",
     area: data.areas[0].id,
-    items: [a, b].map((x) => ({ id: x.id, estimated: 2, price: 2 })),
+    items: [a, b].map((x) => ({ id: x.id, estimated: 2, price: 20 })),
   };
   await customer(
     "requests",
@@ -223,6 +227,9 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   await create("areas", { ...data.areas[0], active: "true" });
   const { id } = await customer("requests", booking, 201);
   const path = "requests/" + id + "/";
+  assert.equal((await Pickup.findById(id))!.estimated, 80);
+  await customer(path + "access");
+  await other(path + "access", undefined, 404);
   await other(path + "cancel", {}, 404);
   await customer(path + "assign", { operator }, 400);
   await crew("manage/areas", {}, 403);
@@ -234,15 +241,27 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
       (a: any) => a.id === id && a.text.includes("APPROVED"),
     ),
   );
+  const disable = async () => {
+    await admin("manage/operators/remove", { id: operator }, 409);
+    await admin(
+      "manage/operators",
+      { ...account("crew"), id: operator, active: "false" },
+      409,
+    );
+    await crew("dashboard");
+  };
+  await disable();
   await second(path + "schedule", { date, slot }, 404);
   await crew(path + "schedule", { date, slot });
   await create("categories", { ...a, active: "true", price: 9 });
   await crew(path + "collect", { [a.id]: -1, [b.id]: 2 }, 400);
   await crew(path + "collect", { [a.id]: 3, [b.id]: 2, final: 1 });
   await customer(path + "cancel", {}, 400);
+  await disable();
   await crew(path + "confirm", {});
+  await disable();
   const r = await Pickup.findById(id);
-  assert.equal(r!.final, 10);
+  assert.equal(r!.final, 100);
   await crew(path + "complete", {}, 400);
   await other(path + "pay", {}, 400);
   await crew(path + "pay", {}, 403);
@@ -257,7 +276,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
         id: "pi_retry",
         livemode: false,
         metadata: session.intentMetadata,
-        amount: 1000,
+        amount: 10000,
         currency: "bdt",
       },
     },
@@ -286,7 +305,12 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   const failed = await Pickup.findById(id);
   assert.equal(failed!.payment, "FAILED");
   assert.equal(failed!.transactions.length, 1);
-  assert.equal((await customer("dashboard")).alerts.filter((n:any)=>n.text.includes("Card declined")).length,1);
+  assert.equal(
+    (await customer("dashboard")).alerts.filter((n: any) =>
+      n.text.includes("Card declined"),
+    ).length,
+    1,
+  );
   assert.equal((await customer(path + "pay", {})).url, session.url);
   const firstRef = cancelRef;
   await customer(path + "pay", { result: "cancelled", cancelRef });
@@ -305,10 +329,11 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   });
   await webhook(400, false);
   await webhook(400);
-  session.amount_total = 1000;
+  session.amount_total = 10000;
   await webhook(200);
   await webhook(200);
   await decline();
+  await disable();
   const returned = await customer(path + "pay", { result: "returned" });
   assert.ok(returned.url.endsWith("/dashboard/requests/" + id));
   assert.equal(attempts, 2);
@@ -346,7 +371,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   );
   assert.equal(end.requests[0].status, "COMPLETED");
   assert.equal(end.requests[0].transactions.length, 3);
-  assert.equal(end.stats["Total paid"], 10);
+  assert.equal(end.stats["Total paid"], 100);
   assert.equal((await admin("dashboard")).stats["Recycled (kg)"], 4);
   assert.equal((await other("dashboard")).requests.length, 0);
   for (const step of [
@@ -392,6 +417,11 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   const review = "requests/" + rejected.id + "/";
   await admin(review + "assign", { operator });
   await admin(review + "assign", { operator: (await second("me")).id });
+  const previous = await crew("dashboard");
+  assert.ok(previous.alerts.some((n: any) => n.id === rejected.id));
+  assert.ok(!previous.requests.some((x: any) => x.id === rejected.id));
+  await crew(review + "access", undefined, 404);
+  await second(review + "access");
   await crew(review + "schedule", { date, slot }, 404);
   await admin(review + "reject", { reason: "" }, 400);
   await admin(review + "reject", { reason: "Invalid pickup address" });
@@ -461,7 +491,11 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   process.env.CLOUDINARY_API_KEY = "fixture";
   try {
     const form = new FormData();
-    form.append("image", new Blob([new Uint8Array(jpg)], { type: "image/jpeg" }), "fallback.jpg");
+    form.append(
+      "image",
+      new Blob([new Uint8Array(jpg)], { type: "image/jpeg" }),
+      "fallback.jpg",
+    );
     const reply = await fetch(url + "/api/upload", {
       method: "POST",
       body: form,
@@ -469,7 +503,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     });
     assert.equal(reply.status, 200);
     assert.equal(outage.mock.callCount(), 1);
-    const backup = new URL((await reply.json() as {url:string}).url);
+    const backup = new URL(((await reply.json()) as { url: string }).url);
     assert.ok(backup.pathname.startsWith("/api/images/"));
     const saved = await fetch(url + backup.pathname);
     assert.equal(saved.headers.get("content-type"), "image/webp");
@@ -489,7 +523,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     report["Sorted waste (kg)"].map((x: any) => x.value),
     [4, 1],
   );
-  assert.equal(report["Monthly revenue (৳)"][0].value, 10);
+  assert.equal(report["Monthly revenue (৳)"][0].value, 100);
   assert.equal(
     report["Center recovery (kg)"].find((x: any) => x.name === "Mill").value,
     2,
@@ -497,6 +531,31 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   assert.equal(report["Collections by area"][0].value, 1);
   assert.equal(report["Monthly collection (kg)"][0].value, 5);
   assert.equal(report["Weight by category (kg)"].length, 2);
+  // Tiny bookings use one pickup minimum, preserving actual weights and saved prices.
+  await create("categories", { ...b, active: "true", price: 2 });
+  const tiny = await customer(
+    "requests",
+    { ...booking, items: [{ id: b.id, estimated: 0.02, price: 2 }] },
+    201,
+  );
+  const tinyPath = "requests/" + tiny.id + "/";
+  await admin(tinyPath + "assign", { operator: (await second("me")).id });
+  await second(tinyPath + "schedule", { date, slot });
+  await second(tinyPath + "collect", { [b.id]: 0.02, final: 1 });
+  const small = await Pickup.findById(tiny.id);
+  assert.equal(small!.estimated, 50);
+  assert.equal(small!.final, 50);
+  assert.equal(small!.items[0].actual, 0.02);
+  assert.equal(small!.items[0].price, 2);
+  await second(tinyPath + "confirm", {});
+  assert.equal((await Pickup.findById(tiny.id))!.status, "AWAITING_PAYMENT");
+  await customer(tinyPath + "pay", {}, 400);
+  await customer(tinyPath + "pay", { minimumConsent: "1" }, 400);
+  assert.equal(attempts, 2);
+  await customer(tinyPath + "pay", { minimumConsent: "50" });
+  assert.ok((await Pickup.findById(tiny.id))!.minimumAcceptedAt);
+  assert.equal(attempts, 3);
+  await create("categories", { ...b, active: "true", price: 20 });
   await create("areas", { name: "Temporary", city: "New City" });
   const unused = (await admin("dashboard")).areas.find(
     (x: any) => x.name === "Temporary",
@@ -563,5 +622,20 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     "Keep paper dry.",
   );
   if (!process.env.UI_TEST) stub.mock.restore();
-  if (process.env.UI_TEST) await (await import("./ui.js")).run();
+  if (process.env.UI_TEST) await (await import("./ui.js")).run(tiny.id);
+  Object.assign(session, {
+    payment_intent: "pi_minimum",
+    status: "complete",
+    payment_status: "paid",
+  });
+  await webhook(200);
+  await webhook(200);
+  const paidSmall = await Pickup.findById(tiny.id);
+  assert.equal(paidSmall!.payment, "PAID");
+  assert.equal(paidSmall!.transactions.length, 1);
+  assert.equal(paidSmall!.transactions[0].amount, 50);
+  assert.equal((await customer("dashboard")).stats["Total paid"], 150);
+  console.log(
+    "Minimum pickup 0.04 -> 50, consent, verified test webhook and single ledger entry passed",
+  );
 });

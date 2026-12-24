@@ -1,4 +1,4 @@
-# LoopKind requirements audit
+# ReLoop requirements audit
 
 This review uses the 745 lines supplied in the latest brief, including headings, examples and separators. The table groups related lines. Each row describes evidence for that group. A workflow check uses isolated MongoDB and controlled payment and model responses. Browser checks run in Edge. Chrome and sandbox entries refer to the deployed website.
 
@@ -30,7 +30,7 @@ This review uses the 745 lines supplied in the latest brief, including headings,
 | 245–258 | Operator overview | Browser + workflow | report.ts, Dashboard.tsx | Assigned, new, scheduled, collected and completed totals plus collection and material charts. |
 | 259–270 | Assigned requests | Browser + workflow | Requests.tsx, operations.ts | Operator filter on the server. Rows show customer, collection details, preferred date, estimated quantities and state. |
 | 271–295 | Scheduling and weighing | Workflow | Requests.tsx, operations.ts | Assigned operator schedules and records actual weight, collection time and optional proof and notes. Other operators are denied. |
-| 296–307 | Final price | Workflow | db.ts, operations.ts | Server uses measured weights and saved prices. The test changes catalog rates after booking and submits a false final amount that the server ignores. |
+| 296–307 | Final price | Workflow | db.ts, operations.ts | Server uses measured weights and saved prices with a ৳50 minimum per pickup and explicit consent below the minimum. The test changes catalog rates after booking and submits a false final amount that the server ignores. |
 | 308–333 | Recycling | Browser + workflow | Requests.tsx, operations.ts | Paid items only. Exact weight balance and active optional center required. Duplicate sorting and premature completion are rejected. |
 | 334–352 | Admin overview | Browser + workflow | report.ts, Dashboard.tsx | Summary cards and aggregation charts include revenue, material weights, location and processing totals. Month grouping uses Asia/Dhaka. |
 | 353–373 | Categories | Workflow + review | Dashboard.tsx, operations.ts | Create, inspect, edit, image and pricing controls. Unused records can be deleted. Referenced materials are deactivated. |

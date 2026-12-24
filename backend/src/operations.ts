@@ -21,6 +21,8 @@ import {
   positive,
   phone,
   weight,
+  minimumFee,
+  maxFee,
   fee,
   units,
 } from "./db.js";
@@ -37,6 +39,8 @@ async function catalog(all = false) {
         .toArray()
     ).map(entry);
   return {
+    minimumFee,
+    maxFee,
     googleEnabled: Boolean(
       process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
     ),
@@ -51,6 +55,16 @@ async function catalog(all = false) {
 }
 app.get("/api/catalog", async (_, res) => res.json(await catalog()));
 app.use(protect);
+app.get("/api/requests/:id/access", async (req, res) => {
+  const found = await Pickup.exists({
+    _id: id.parse(req.params.id),
+    ...scope(res.locals.user),
+  });
+  res
+    .set("Cache-Control", "private, no-store")
+    .status(found ? 200 : 404)
+    .json({ available: !!found });
+});
 app.get("/api/me", (_, res) => res.json(res.locals.user));
 app.post("/api/profile", async (req, res) => {
   const current = res.locals.user;
@@ -87,6 +101,37 @@ app.get("/api/dashboard", async (_, res) => {
       : [],
   });
 });
+async function retireOperator(
+  oid: ObjectId,
+  changes?: Record<string, unknown>,
+) {
+  const filter = { _id: oid, role: "operator" };
+  await Pickup.db.transaction(async (session) => {
+    const used = await Pickup.findOne({ "operator.id": String(oid) })
+      .session(session)
+      .select("_id");
+    const open = await Pickup.exists({
+      "operator.id": String(oid),
+      status: { $nin: ["COMPLETED", "CANCELLED", "REJECTED"] },
+    }).session(session);
+    check(
+      !open,
+      "This operator still has open pickups. Reassign them before collection or finish processing first.",
+      409,
+    );
+    if (used || changes) {
+      const updated = await users.updateOne(
+        filter,
+        { $set: { ...changes, active: false } },
+        { session },
+      );
+      check(updated.matchedCount, "Operator unavailable", 404);
+    } else if ((await users.deleteOne(filter, { session })).deletedCount) {
+      for (const col of ["session", "account"])
+        await users.db.collection(col).deleteMany({ userId: oid }, { session });
+    }
+  });
+}
 app.post(
   ["/api/manage/:kind", "/api/manage/:kind/remove"],
   only("admin"),
@@ -106,15 +151,8 @@ app.post(
         operators: "operator.id",
         centers: "items.centerId",
       }[kind];
-      const used = await Pickup.exists({ [key]: v.id });
-      if (ops) {
-        const filter = { _id: oid, role: "operator" };
-        if (used) await users.updateOne(filter, { $set: { active: false } });
-        else if ((await users.deleteOne(filter)).deletedCount) {
-          for (const col of ["session", "account"])
-            await users.db.collection(col).deleteMany({ userId: oid });
-        }
-      } else if (used)
+      if (ops) await retireOperator(oid);
+      else if (await Pickup.exists({ [key]: v.id }))
         await records.updateOne(
           { _id: oid, kind },
           { $set: { active: false } },
@@ -127,10 +165,13 @@ app.post(
       };
       if (ops) {
         const target = oid || new ObjectId((await provision(v, "operator")).id);
-        await users.updateOne(
-          { _id: target, role: "operator" },
-          { $set: { ...common, phone: phone.parse(v.phone) } },
-        );
+        const changes = { ...common, phone: phone.parse(v.phone) };
+        if (!common.active) await retireOperator(target, changes);
+        else
+          await users.updateOne(
+            { _id: target, role: "operator" },
+            { $set: changes },
+          );
       } else {
         const values = {
           kind,
@@ -205,8 +246,13 @@ app.post("/api/requests", only("customer"), async (req, res) => {
     instructions: optional.parse(v.instructions),
     ...schedule(v),
     items,
-    estimated: fee(items, "estimated"),
+    minimumFee,
+    estimated: Math.max(minimumFee, fee(items, "estimated")),
   });
+  check(
+    r.estimated! <= maxFee,
+    "Split this pickup into smaller requests. The maximum fee is ৳999,999.99",
+  );
   await save(r, "REQUESTED");
   res.status(201).json({ id: r.id });
 });
@@ -258,10 +304,12 @@ app.post("/api/requests/:id/:action", async (req, res) => {
       r.proof = image.parse(v.proof);
       r.notes = optional.parse(v.notes);
       r.collectedAt = new Date();
-      r.final = fee(r.items, "actual");
+      const measured = fee(r.items, "actual");
+      r.minimumFee ??= minimumFee;
+      r.final = Math.max(r.minimumFee, measured);
       check(
-        r.final >= 0.5 && r.final <= 999999.99,
-        "The total must be between ৳0.50 and ৳999,999.99",
+        r.final <= maxFee,
+        "The maximum fee is ৳999,999.99. Check the weights before collection.",
       );
       next = "COLLECTED";
       break;

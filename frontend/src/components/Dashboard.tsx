@@ -18,6 +18,13 @@ function Manage({
     [reverse, sort] = useState(false),
     [page, go] = useState(0);
   const [revision, reset] = useState(0);
+  const hasOpenWork = (id: string) =>
+    kind === "operators" &&
+    data.requests.some(
+      (r) =>
+        r.operator?.id === id &&
+        !["COMPLETED", "CANCELLED", "REJECTED"].includes(r.status),
+    );
   const ops = kind === "operators",
     cat = kind === "categories";
   const rows = data[kind]
@@ -36,6 +43,10 @@ function Manage({
         key={edit?.id || "new" + revision}
         submit={edit ? "Save changes" : "Create"}
         action={async (v) => {
+          if (edit && v.active === "false" && hasOpenWork(edit.id))
+            throw Error(
+              "Reassign or complete all open pickups before deactivation.",
+            );
           if (
             edit?.active &&
             v.active === "false" &&
@@ -161,6 +172,7 @@ function Manage({
               </button>
               <button
                 className="outline"
+                disabled={hasOpenWork(x.id)}
                 onClick={async () => {
                   if (
                     confirm(
@@ -182,6 +194,11 @@ function Manage({
                 Delete
               </button>
             </div>
+            {hasOpenWork(x.id) && (
+              <small>
+                Reassign or complete open pickups before deactivation
+              </small>
+            )}
           </article>
         );
       })}
@@ -229,6 +246,7 @@ export function Dashboard({
     dash + "/profile",
     dash + "/notifications",
   ];
+  const available = new Set(data.requests.map((r) => r.id));
   const current = path.split("/").pop()!,
     ticket =
       path.startsWith(prefix + "/requests/") &&
@@ -353,15 +371,24 @@ export function Dashboard({
         </>
       ) : current === "notifications" ? (
         data.alerts.length ? (
-          data.alerts.map((a) => (
-            <a
-              key={a.eventId}
-              className="panel"
-              href={prefix + "/requests/" + a.id}
-            >
-              {a.text} · {new Date(a.at).toLocaleString()}
-            </a>
-          ))
+          data.alerts.map((a) =>
+            !available.has(a.id) ? (
+              <div className="panel" key={a.eventId}>
+                {role === "operator"
+                  ? "Pickup reassigned · This pickup is no longer assigned to you"
+                  : "Pickup no longer available"}{" "}
+                · {new Date(a.at).toLocaleString()}
+              </div>
+            ) : (
+              <a
+                key={a.eventId}
+                className="panel"
+                href={prefix + "/requests/" + a.id}
+              >
+                {a.text} · {new Date(a.at).toLocaleString()}
+              </a>
+            ),
+          )
         ) : (
           "No notifications yet."
         )

@@ -46,6 +46,7 @@ export interface Ticket {
   instructions: string;
   scheduled?: string;
   time?: string;
+  minimumFee?: number;
   estimated: number;
   final?: number;
   notes?: string;
@@ -63,6 +64,8 @@ export interface Ticket {
   }[];
 }
 export type Data = {
+  minimumFee?: number;
+  maxFee?: number;
   version?: string;
   viewer?: Person;
   googleEnabled?: boolean;
@@ -86,6 +89,16 @@ export const money = (n?: number) =>
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       });
+export function weightCharge(items: { price: number; kg: number }[]) {
+  return (
+    Math.round(
+      items.reduce(
+        (n, x) => n + Math.round(x.price * 100) * Math.round(x.kg * 100),
+        0,
+      ) / 100,
+    ) / 100
+  );
+}
 export const label = (s: string) => s.replaceAll("_", " ").toLowerCase();
 export const today = () =>
   new Date(Date.now() + 21600000).toISOString().slice(0, 10);
