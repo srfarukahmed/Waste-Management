@@ -311,7 +311,7 @@ export async function run(tinyId: string) {
     assert.equal(await valid(), false);
     await consent.check();
     assert.ok(await valid());
-    assert.equal(await consent.inputValue(), "50");
+    assert.equal(await consent.inputValue(), "70");
     await fits();
     await go("/dashboard/request-pickup");
     await fits();
@@ -323,7 +323,7 @@ export async function run(tinyId: string) {
     await page.selectOption("select[name=slot]", { index: 1 });
     await page.getByText("Review request", { exact: true }).click();
     await fits();
-    await page.getByText("Estimate ৳50.00", { exact: true }).waitFor();
+    await page.getByText("Estimate ৳70.00", { exact: true }).waitFor();
     await page.getByText("Submit request", { exact: true }).click();
     await page.getByText("Pickup requested successfully.").waitFor();
     await fits();

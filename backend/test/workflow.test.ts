@@ -31,6 +31,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   const { operations } = await import("../src/operations.js");
   const { createBilling } = await import("../src/billing.js");
   const fixture = new Stripe("sk_test_fixture");
+  let checkoutError = "";
   let cancelRef = "";
   let session: any,
     attempts = 0;
@@ -41,9 +42,11 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     async (params: any, opts: any) => {
       assert.equal(
         params.line_items[0].price_data.unit_amount,
-        attempts < 2 ? 10000 : 5000,
+        attempts < 2 ? 10000 : 7000,
       );
       assert.equal(params.line_items[0].price_data.currency, "bdt");
+      if (checkoutError)
+        throw Object.assign(Error(checkoutError), { code: checkoutError });
       assert.ok(!keys.has(opts.idempotencyKey));
       keys.add(opts.idempotencyKey);
       cancelRef =
@@ -204,7 +207,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   const quote = await request("assistant", {
     messages: [{ role: "user", text: "৩ কেজি কাগজ" }],
   });
-  assert.ok(quote.data.text.includes("3 kg ≈ ৳60.00"));
+  assert.ok(quote.data.text.includes("3 kg ≈ ৳70.00"));
   const booking = {
     date,
     slot,
@@ -543,8 +546,8 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   await second(tinyPath + "schedule", { date, slot });
   await second(tinyPath + "collect", { [b.id]: 0.02, final: 1 });
   const small = await Pickup.findById(tiny.id);
-  assert.equal(small!.estimated, 50);
-  assert.equal(small!.final, 50);
+  assert.equal(small!.estimated, 70);
+  assert.equal(small!.final, 70);
   assert.equal(small!.items[0].actual, 0.02);
   assert.equal(small!.items[0].price, 2);
   await second(tinyPath + "confirm", {});
@@ -552,7 +555,19 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   await customer(tinyPath + "pay", {}, 400);
   await customer(tinyPath + "pay", { minimumConsent: "1" }, 400);
   assert.equal(attempts, 2);
-  await customer(tinyPath + "pay", { minimumConsent: "50" });
+  for (const reason of [
+    "amount_too_small",
+    "All types provided in allowed_payment_method_types are invalid",
+  ]) {
+    checkoutError = reason;
+    await customer(tinyPath + "pay", { minimumConsent: "70" }, 422);
+    const unchanged = await Pickup.findById(tiny.id);
+    assert.equal(unchanged!.payment, "UNPAID");
+    assert.equal(unchanged!.transactions.length, 0);
+    assert.ok(!unchanged!.minimumAcceptedAt);
+  }
+  checkoutError = "";
+  await customer(tinyPath + "pay", { minimumConsent: "70" });
   assert.ok((await Pickup.findById(tiny.id))!.minimumAcceptedAt);
   assert.equal(attempts, 3);
   await create("categories", { ...b, active: "true", price: 20 });
@@ -633,9 +648,9 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   const paidSmall = await Pickup.findById(tiny.id);
   assert.equal(paidSmall!.payment, "PAID");
   assert.equal(paidSmall!.transactions.length, 1);
-  assert.equal(paidSmall!.transactions[0].amount, 50);
-  assert.equal((await customer("dashboard")).stats["Total paid"], 150);
+  assert.equal(paidSmall!.transactions[0].amount, 70);
+  assert.equal((await customer("dashboard")).stats["Total paid"], 170);
   console.log(
-    "Minimum pickup 0.04 -> 50, consent, verified test webhook and single ledger entry passed",
+    "Minimum pickup 0.04 -> 70, consent, verified test webhook and single ledger entry passed",
   );
 });

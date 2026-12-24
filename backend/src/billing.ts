@@ -176,33 +176,55 @@ export function createBilling(
         return res.json({ url: s.status === "open" ? s.url : back });
       }
       if (req.body.result) return res.json({ url: back });
-      const s = await client.checkout.sessions.create(
-        {
-          mode: "payment",
-          allowed_payment_method_types: ["card"],
-          metadata: { request: r.id, customer: r.customer.id },
-          payment_intent_data: {
-            metadata: {
-              request: r.id,
-              customer: r.customer.id,
-              attempt: String(r.attempt),
-            },
-          },
-          line_items: [
-            {
-              quantity: 1,
-              price_data: {
-                unit_amount: units(r.final),
-                currency: r.currency,
-                product_data: { name: "Collection " + r.number },
+      const s = await client.checkout.sessions
+        .create(
+          {
+            mode: "payment",
+            allowed_payment_method_types: ["card"],
+            metadata: { request: r.id, customer: r.customer.id },
+            payment_intent_data: {
+              metadata: {
+                request: r.id,
+                customer: r.customer.id,
+                attempt: String(r.attempt),
               },
             },
-          ],
-          success_url: back + "?result=returned",
-          cancel_url: back + "?result=cancelled&cancel_ref=" + cancelRef,
-        },
-        { idempotencyKey: r.id + "-" + r.attempt },
-      );
+            line_items: [
+              {
+                quantity: 1,
+                price_data: {
+                  unit_amount: units(r.final),
+                  currency: r.currency,
+                  product_data: { name: "Collection " + r.number },
+                },
+              },
+            ],
+            success_url: back + "?result=returned",
+            cancel_url: back + "?result=cancelled&cancel_ref=" + cancelRef,
+          },
+          { idempotencyKey: r.id + "-" + r.attempt },
+        )
+        .catch((error: unknown) => {
+          const failure = error as { code?: string; message?: string };
+          if (failure?.code === "amount_too_small")
+            throw Object.assign(
+              Error(
+                "The bill is below Stripe’s minimum. No payment was taken. Please contact support.",
+              ),
+              { status: 422 },
+            );
+          if (
+            failure?.message?.includes("allowed_payment_method_types") &&
+            failure.message.includes("invalid")
+          )
+            throw Object.assign(
+              Error(
+                "Stripe cannot accept card payments for this bill. No payment was taken. Please contact support.",
+              ),
+              { status: 422 },
+            );
+          throw error;
+        });
       r.payment = "PENDING";
       r.checkout = s.id;
       await r.save();

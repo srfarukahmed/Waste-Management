@@ -136,7 +136,7 @@ export function Public({
   ];
   return (
     <>
-      <header id="top">
+      <header id="top" className={index ? "homeNav" : undefined}>
         <Brand />
         <nav className={open ? "expanded" : ""}>{links}</nav>
         <div className="row">

@@ -123,7 +123,7 @@ export const weight = z
   );
 export const positive = weight.refine((x) => x > 0);
 export const units = (x: number) => Math.round(x * 100);
-export const minimumFee = 50;
+export const minimumFee = 70;
 export const maxFee = 999999.99;
 export const fee = (items: any[], key: string) =>
   Math.round(

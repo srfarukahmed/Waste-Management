@@ -206,9 +206,9 @@ export function AuthPanel({
               </label>
             </Form>
             <div className="accessSwitch">
-              {register ? "Already have an account?" : "New to ReLoop?"}{" "}
+              <span>{register ? "Already have an account?" : "New to ReLoop?"}</span>
               <a href={register ? "/login" : "/register"}>
-                {register ? "Login" : "Create an account"}{" "}
+                <span>{register ? "Login" : "Create an account"}</span>
                 <ArrowRight size={15} />
               </a>
             </div>
