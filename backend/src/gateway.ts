@@ -37,6 +37,37 @@ export function gateway(pools: Pools) {
     });
   });
   app.set("trust proxy", 1);
+  app.get("/", (req, res) => {
+    res.vary("Accept");
+    if (req.accepts(["json", "html"]) !== "html") {
+      return res.json({
+        name: "ReLoop API",
+        links: { health: "/health", catalog: "/api/catalog" },
+      });
+    }
+    res.type("html").send(`<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReLoop API</title>
+<style>
+  body { margin: 0; background: #f4f8f5; color: #103d32; font: 1rem/1.6 system-ui, sans-serif }
+  main { max-width: 32rem; margin: 12vh auto; padding: 1.5rem }
+  h1 { font-size: 2.5rem; letter-spacing: -.05em; margin: 0 }
+  p { margin: .5rem 0 2rem }
+  a { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap;
+      background: white; color: #09634d; padding: 1rem; margin: .75rem 0;
+      border: 1px solid #cbded6; border-radius: .8rem; text-decoration: none }
+  a:hover, a:focus-visible { border-color: #09634d; text-decoration: underline }
+</style>
+<main>
+  <h1>ReLoop API</h1>
+  <p>Waste collection and recycling services for Dhaka</p>
+  <a href="/health">Gateway health <code>GET /health</code></a>
+  <a href="/api/catalog">Public catalog <code>GET /api/catalog</code></a>
+</main>
+</html>`);
+  });
   app.get("/health", (_, res) => res.json({ ok: true }));
   app.use(
     ["/api/upload", "/api/assistant", "/api/register", "/api/auth/sign-in"],

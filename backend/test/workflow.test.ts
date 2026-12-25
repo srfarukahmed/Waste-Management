@@ -98,6 +98,19 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     }),
     process.env.UI_TEST ? Number(process.env.TEST_API_PORT || 4000) : 0,
   );
+  const apiIndex = await fetch(url);
+  assert.equal(apiIndex.status, 200);
+  assert.deepEqual(await apiIndex.json(), {
+    name: "ReLoop API",
+    links: { health: "/health", catalog: "/api/catalog" },
+  });
+  const landing = await fetch(url, { headers: { Accept: "text/html" } });
+  assert.equal(landing.status, 200);
+  assert.match(landing.headers.get("content-type") ?? "", /text\/html/);
+  const html = await landing.text();
+  assert.ok(html.includes('href="/health"'));
+  assert.ok(html.includes('href="/api/catalog"'));
+  assert.equal((await fetch(url + "/missing")).status, 404);
   const password = "Local-test-only-1234";
   const account = (name: string) => ({
     name,
