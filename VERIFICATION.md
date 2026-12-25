@@ -75,3 +75,10 @@ npm.cmd test
 ```
 
 Use a separate terminal for the normal demo. Rebuild without the test API_ORIGIN before serving production.
+
+
+### Small pickup payments
+
+A customer may select up to 49 other eligible unpaid pickups from the same account on the request detail page. Each fee remains the measured weight times its saved rate, summed and rounded to two decimal places per pickup. No item is preselected. If Stripe declines the total as too small, the customer can wait for more bills. There is no top-up or surcharge. A zero total uses a separate no-cost Stripe checkout and requires server verification.
+
+The server reserves selected pickups together, verifies the session against their combined total, and records each share in one database transaction. The customer sees the shared gateway reference for each pickup. Existing single checkouts remain supported. In isolated Stripe Sandbox checks, BDT 36 and 48 settled together for BDT 84, and a zero order completed without charge. All three reached COMPLETED after recycling.

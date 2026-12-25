@@ -62,6 +62,7 @@ const schema = new Schema(
     proof: String,
     reason: String,
     checkout: String,
+    checkoutGroup: { type: [String], default: undefined },
     currency: { type: String, default: "bdt" },
     attempt: { type: Number, default: 0 },
     paidAt: Date,
@@ -150,11 +151,12 @@ export async function save(
   r: InstanceType<typeof Pickup>,
   status: string,
   detail = "",
+  existing?: mongoose.ClientSession,
 ) {
   r.status = status as typeof r.status;
   if (r.history.at(-1)?.status !== status)
     r.history.push({ status, at: new Date() });
-  await mongoose.connection.transaction(async (session) => {
+  const persist = async (session: mongoose.ClientSession) => {
     if (status === "REQUESTED") {
       const customer = await users.updateOne(
         {
@@ -204,7 +206,9 @@ export async function save(
       })),
       { session },
     );
-  });
+  };
+  if (existing) await persist(existing);
+  else await mongoose.connection.transaction(persist);
 }
 export function errors(
   err: any,

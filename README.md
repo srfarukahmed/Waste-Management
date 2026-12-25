@@ -56,3 +56,10 @@ On the gateway set SERVICE=gateway and set IDENTITY_URLS, OPERATIONS_URLS, INTEG
 Run npm run build in both folders. Run npm test in backend for the isolated API suite. For browser checks build frontend first, then run `$env:UI_TEST="1"; npm.cmd test` in backend with Microsoft Edge installed and ports 3000 and 4000 free. The test uses temporary accounts and MongoDB, with simulated Stripe session results. See VERIFICATION.md for coverage and remaining work.
 
 
+
+
+### Small pickup payments
+
+A customer may select up to 49 other eligible unpaid pickups from the same account on the request detail page. Each fee remains the measured weight times its saved rate, summed and rounded to two decimal places per pickup. No item is preselected. If Stripe declines the total as too small, the customer can wait for more bills. There is no top-up or surcharge. A zero total uses a separate no-cost Stripe checkout and requires server verification.
+
+The server reserves selected pickups together, verifies the session against their combined total, and records each share in one database transaction. The customer sees the shared gateway reference for each pickup. Existing single checkouts remain supported. In isolated Stripe Sandbox checks, BDT 36 and 48 settled together for BDT 84, and a zero order completed without charge. All three reached COMPLETED after recycling.

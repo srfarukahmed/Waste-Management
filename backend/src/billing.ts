@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { z } from "zod";
 import Stripe from "stripe";
 import express from "express";
 import { protect, only } from "./auth.js";
@@ -27,43 +28,78 @@ export function createBilling(
 ) {
   const billing = express();
 
-  async function reconcile(s: Stripe.Checkout.Session) {
-    const r = await Pickup.findOne({ checkout: s.id });
-    if (!r || r.status !== "AWAITING_PAYMENT") return;
+  type Bill = InstanceType<typeof Pickup>;
+  const total = (rows: Bill[]) => rows.reduce((n, r) => n + units(r.final!), 0);
+  function ordered(rows: Bill[], ids: string[]) {
+    const result = ids.map((key) => rows.find((row) => row.id === key));
     check(
-      s.metadata?.request === r.id &&
-        s.metadata?.customer === r.customer.id &&
-        s.currency === r.currency &&
-        s.livemode !== true &&
-        s.amount_total === units(r.final!) &&
-        s.mode === "payment",
-      "Checkout mismatch",
+      rows.length === ids.length && result.every(Boolean),
+      "Checkout selection changed",
+      409,
     );
-    if (s.status === "complete" && s.payment_status === "paid") {
-      check(typeof s.payment_intent === "string");
-      r.payment = "PAID";
-      r.paidAt = new Date();
-      r.transactions.push({
-        id: s.payment_intent,
-        amount: r.final,
-        at: r.paidAt,
-        status: "PAID",
-        method: "Stripe test card",
-      });
-      await save(r, "PAID");
-    } else if (s.status === "expired") {
-      r.payment = "FAILED";
-      r.transactions.push({
-        id: s.id,
-        amount: r.final,
-        at: new Date(),
-        status: "FAILED",
-        method: "Stripe test card",
-      });
-      r.checkout = undefined;
-      r.attempt++;
-      await r.save();
-    }
+    return result as Bill[];
+  }
+  // Stripe has one transaction per checkout. Each pickup stores its own allocation.
+  const allocation = (key: string, r: Bill, i: number) =>
+    i === 0 ? key : key + "_" + r.id;
+  async function reconcile(s: Stripe.Checkout.Session) {
+    await Pickup.db.transaction(async (session) => {
+      const rows = await Pickup.find({
+        checkout: s.id,
+        status: "AWAITING_PAYMENT",
+      }).session(session);
+      if (!rows.length) return;
+      const bills = ordered(rows, rows[0].checkoutGroup ?? [rows[0].id]);
+      const amount = total(bills);
+      check(
+        s.metadata?.request === bills[0].id &&
+          s.livemode === false &&
+          s.amount_total === amount &&
+          s.mode === "payment" &&
+          bills.every(
+            (r) =>
+              r.customer.id === s.metadata?.customer &&
+              r.currency === s.currency &&
+              r.payment !== "PAID",
+          ),
+        "Checkout mismatch",
+      );
+      const free = amount === 0;
+      const complete =
+        s.status === "complete" &&
+        (free
+          ? s.payment_status === "paid" ||
+            s.payment_status === "no_payment_required"
+          : s.payment_status === "paid");
+      if (!complete && s.status !== "expired") return;
+      const key = complete && !free ? s.payment_intent : s.id;
+      check(typeof key === "string" && key.length > 0);
+      const at = new Date();
+      for (const [index, r] of bills.entries()) {
+        r.payment = complete ? "PAID" : "FAILED";
+        r.transactions.push({
+          id: allocation(key, r, index),
+          gatewayId: key,
+          amount: r.final,
+          at,
+          status: r.payment,
+          method: free
+            ? "Stripe · no charge"
+            : bills.length > 1
+              ? "Stripe test card · combined"
+              : "Stripe test card",
+        });
+        r.checkoutGroup = undefined;
+        if (complete) {
+          r.paidAt = at;
+          await save(r, "PAID", free ? "No charge" : "", session);
+        } else {
+          r.checkout = undefined;
+          r.attempt++;
+          await r.save({ session });
+        }
+      }
+    });
   }
   billing.post(
     "/api/stripe/webhook",
@@ -91,29 +127,46 @@ export function createBilling(
           customer &&
           attempt
         ) {
-          const r = await Pickup.findOne({
-            _id: request,
-            "customer.id": customer,
-            status: "AWAITING_PAYMENT",
-            checkout: { $type: "string" },
+          await Pickup.db.transaction(async (session) => {
+            const head = await Pickup.findOne({
+              _id: request,
+              "customer.id": customer,
+              status: "AWAITING_PAYMENT",
+              checkout: { $type: "string" },
+            }).session(session);
+            if (
+              !head ||
+              String(head.attempt) !== attempt ||
+              head.currency !== intent.currency
+            )
+              return;
+            const rows = await Pickup.find({
+              checkout: head.checkout,
+              status: "AWAITING_PAYMENT",
+              "customer.id": customer,
+            }).session(session);
+            const bills = ordered(rows, head.checkoutGroup ?? [head.id]);
+            if (total(bills) !== intent.amount) return;
+            for (const [index, r] of bills.entries()) {
+              const key = allocation(event.id, r, index);
+              if (r.transactions.some((t) => t.id === key)) continue;
+              r.transactions.push({
+                id: key,
+                gatewayId: event.id,
+                amount: r.final,
+                at: new Date(event.created * 1000),
+                status: "FAILED",
+                method: "Stripe test card · declined",
+              });
+              r.payment = "FAILED";
+              await save(
+                r,
+                "AWAITING_PAYMENT",
+                "Card declined · retry checkout",
+                session,
+              );
+            }
           });
-          if (
-            r &&
-            String(r.attempt) === attempt &&
-            intent.amount === units(r.final!) &&
-            intent.currency === r.currency &&
-            !r.transactions.some((t) => t.id === event.id)
-          ) {
-            r.transactions.push({
-              id: event.id,
-              amount: r.final,
-              at: new Date(event.created * 1000),
-              status: "FAILED",
-              method: "Stripe test card · declined",
-            });
-            r.payment = "FAILED";
-            await save(r, "AWAITING_PAYMENT", "Card declined · retry checkout");
-          }
         }
       }
       if (
@@ -142,20 +195,12 @@ export function createBilling(
       if (r?.payment === "PAID" && req.body?.result === "returned")
         return res.json({ url: origin + "/dashboard/requests/" + r.id });
       check(
-        r && r.status === "AWAITING_PAYMENT" && r.final && r.payment !== "PAID",
+        r &&
+          r.status === "AWAITING_PAYMENT" &&
+          r.final != null &&
+          r.payment !== "PAID",
         "Payment unavailable",
       );
-      const minimumApplies =
-        r.minimumFee != null && fee(r.items, "actual") < r.minimumFee;
-      if (minimumApplies && !r.minimumAcceptedAt) {
-        check(
-          !req.body?.result &&
-            req.body?.minimumConsent === String(r.minimumFee),
-          "Confirm the minimum pickup charge before continuing",
-          400,
-        );
-        r.minimumAcceptedAt = new Date();
-      }
       const client = stripe(),
         back = origin + "/dashboard/requests/" + r.id;
       // Stable across retries of the same Stripe idempotency key, distinct after expiry.
@@ -176,40 +221,130 @@ export function createBilling(
         return res.json({ url: s.status === "open" ? s.url : back });
       }
       if (req.body.result) return res.json({ url: back });
+      const extra = z
+        .array(id)
+        .max(49)
+        .parse(req.body.additional ?? []);
+      const ids = r.checkoutGroup ?? [r.id, ...extra.sort()];
+      check(new Set(ids).size === ids.length, "Duplicate pickup");
+      const head = ids[0];
+      // Reserve all selected bills before contacting Stripe. Retries use the same
+      // owner, order and idempotency key even after a lost gateway response.
+      const bills = await Pickup.db.transaction(async (session) => {
+        const rows = await Pickup.find({
+          _id: { $in: ids },
+          "customer.id": r.customer.id,
+          status: "AWAITING_PAYMENT",
+          payment: { $ne: "PAID" },
+          currency: r.currency,
+        }).session(session);
+        const selected = ordered(rows, ids);
+        for (const bill of selected) {
+          check(
+            !bill.checkout &&
+              bill.final != null &&
+              (ids.length === 1 || bill.final > 0),
+            "Bill unavailable. Refresh and retry.",
+            409,
+          );
+          check(
+            JSON.stringify(bill.checkoutGroup) ===
+              JSON.stringify(r.checkoutGroup) &&
+              (bill.id !== r.id || bill.attempt === r.attempt),
+            "Checkout changed. Refresh and retry.",
+            409,
+          );
+          if (
+            bill.minimumFee != null &&
+            fee(bill.items, "actual") < bill.minimumFee &&
+            !bill.minimumAcceptedAt
+          ) {
+            check(
+              bill.id === r.id &&
+                req.body.minimumConsent === String(bill.minimumFee),
+              "Confirm the minimum pickup charge on this bill first",
+              400,
+            );
+          }
+          if (!bill.checkoutGroup) {
+            bill.checkoutGroup = ids;
+            await bill.save({ session });
+          }
+        }
+        return selected;
+      });
+      const leader = bills[0];
+      const returnPath = origin + "/dashboard/requests/" + head;
+      const reference = createHmac("sha256", env("BETTER_AUTH_SECRET"))
+        .update("checkout-cancel:" + head + ":" + leader.attempt)
+        .digest("base64url");
       const s = await client.checkout.sessions
         .create(
           {
             mode: "payment",
-            allowed_payment_method_types: ["card"],
-            metadata: { request: r.id, customer: r.customer.id },
-            payment_intent_data: {
-              metadata: {
-                request: r.id,
-                customer: r.customer.id,
-                attempt: String(r.attempt),
+            ...(total(bills) > 0
+              ? {
+                  allowed_payment_method_types: ["card" as const],
+                  payment_intent_data: {
+                    metadata: {
+                      request: head,
+                      customer: r.customer.id,
+                      attempt: String(leader.attempt),
+                    },
+                  },
+                }
+              : {}),
+            metadata: { request: head, customer: r.customer.id },
+            line_items: bills.map((bill) => ({
+              quantity: 1,
+              price_data: {
+                unit_amount: units(bill.final!),
+                currency: bill.currency,
+                product_data: { name: "Collection " + bill.number },
               },
-            },
-            line_items: [
-              {
-                quantity: 1,
-                price_data: {
-                  unit_amount: units(r.final),
-                  currency: r.currency,
-                  product_data: { name: "Collection " + r.number },
-                },
-              },
-            ],
-            success_url: back + "?result=returned",
-            cancel_url: back + "?result=cancelled&cancel_ref=" + cancelRef,
+            })),
+            success_url: returnPath + "?result=returned",
+            cancel_url:
+              returnPath + "?result=cancelled&cancel_ref=" + reference,
           },
-          { idempotencyKey: r.id + "-" + r.attempt },
+          { idempotencyKey: head + "-" + leader.attempt },
         )
-        .catch((error: unknown) => {
+        .catch(async (error: unknown) => {
           const failure = error as { code?: string; message?: string };
+          // Only definitive refusals release the reservation. Network errors
+          // must retry the same Stripe idempotency key.
+          if (
+            failure?.code === "amount_too_small" ||
+            (failure?.message?.includes("allowed_payment_method_types") &&
+              failure.message.includes("invalid")) ||
+            (error as { type?: string })?.type === "StripeInvalidRequestError"
+          ) {
+            await Pickup.db.transaction(async (session) => {
+              const active = await Pickup.findOne({
+                _id: head,
+                attempt: leader.attempt,
+                checkoutGroup: ids,
+                checkout: { $exists: false },
+              }).session(session);
+              if (active)
+                await Pickup.updateMany(
+                  {
+                    _id: { $in: ids },
+                    checkoutGroup: ids,
+                    checkout: { $exists: false },
+                  },
+                  {
+                    $unset: { checkoutGroup: 1 },
+                    $inc: { attempt: 1, __v: 1 },
+                  },
+                  { session },
+                );
+            });
+          }
           if (failure?.code === "amount_too_small")
             throw Object.assign(
               Error(
-                "The bill is below Stripe’s minimum. No payment was taken. Please contact support.",
+                "The bill is below Stripe’s minimum. No charge. Add another unpaid pickup or wait for your next bill.",
               ),
               { status: 422 },
             );
@@ -219,15 +354,36 @@ export function createBilling(
           )
             throw Object.assign(
               Error(
-                "Stripe cannot accept card payments for this bill. No payment was taken. Please contact support.",
+                "Stripe cannot accept card payments for this bill. No charge. Try combining unpaid bills or contact support.",
               ),
               { status: 422 },
             );
           throw error;
         });
-      r.payment = "PENDING";
-      r.checkout = s.id;
-      await r.save();
+      await Pickup.db.transaction(async (session) => {
+        for (const bill of bills) {
+          const row = await Pickup.findOne({
+            _id: bill.id,
+            attempt: bill.attempt,
+            checkoutGroup: ids,
+            status: "AWAITING_PAYMENT",
+          }).session(session);
+          check(
+            row && (!row.checkout || row.checkout === s.id),
+            "Checkout changed",
+            409,
+          );
+          if (row.checkout) continue;
+          if (
+            row.minimumFee != null &&
+            fee(row.items, "actual") < row.minimumFee
+          )
+            row.minimumAcceptedAt = new Date();
+          row.payment = "PENDING";
+          row.checkout = s.id;
+          await row.save({ session });
+        }
+      });
       res.json({ url: s.url });
     },
   );

@@ -47,6 +47,9 @@ export interface Ticket {
   scheduled?: string;
   time?: string;
   minimumFee?: number;
+  minimumAcceptedAt?: string;
+  checkout?: string;
+  checkoutGroup?: string[];
   estimated: number;
   final?: number;
   notes?: string;
@@ -59,12 +62,13 @@ export interface Ticket {
     id: string;
     amount: number;
     method: string;
+    gatewayId?: string;
     at: string;
     status: string;
   }[];
 }
 export const stripeLimit =
-  "Stripe may decline payments below the equivalent of US$0.50. The taka limit varies with exchange rates. We never round your bill up to meet it.";
+  "Stripe may decline payments below the equivalent of US$0.50. The taka limit varies with exchange rates. Combine your unpaid bills or wait for another pickup. No surcharge.";
 export type Data = {
   directory?: Person[];
   maxFee?: number;

@@ -178,6 +178,29 @@ export function Detail({
   const actualSubtotal = weightCharge(
     r.items.map((i) => ({ price: i.price, kg: i.actual ?? 0 })),
   );
+  const [selected, pick] = useState<string[]>([]);
+  const locked = !!r.checkoutGroup || !!r.checkout;
+  const options = data.requests.filter(
+    (x) =>
+      x.id !== r.id &&
+      (locked
+        ? r.checkoutGroup?.includes(x.id)
+        : x.status === "AWAITING_PAYMENT" &&
+          x.payment !== "PAID" &&
+          !x.checkout &&
+          !x.checkoutGroup &&
+          (x.final ?? 0) > 0 &&
+          (x.minimumFee == null ||
+            x.minimumAcceptedAt ||
+            weightCharge(
+              x.items.map((i) => ({ kg: i.actual ?? 0, price: i.price })),
+            ) >= x.minimumFee)),
+  );
+  const extra = options.filter((x) => locked || selected.includes(x.id));
+  const combined =
+    (Math.round((r.final ?? 0) * 100) +
+      extra.reduce((sum, x) => sum + Math.round(x.final! * 100), 0)) /
+    100;
   const q = new URLSearchParams(location.search);
   return (
     <div className="flowColumn">
@@ -325,15 +348,63 @@ export function Detail({
         (data.stripeEnabled ? (
           <Form
             submit={
-              r.payment === "FAILED"
-                ? "Retry payment"
-                : r.payment === "PENDING"
-                  ? "Resume checkout"
-                  : "Pay Now"
+              r.final === 0
+                ? "Confirm no-charge checkout"
+                : r.payment === "FAILED"
+                  ? "Retry payment"
+                  : r.payment === "PENDING"
+                    ? "Resume checkout"
+                    : "Pay Now"
             }
-            action={send("pay")}
+            action={async (values) => {
+              const result = await api("/requests/" + r.id + "/pay", {
+                ...values,
+                additional: locked ? [] : extra.map((x) => x.id),
+              });
+              location.assign(result.url);
+            }}
           >
-            <small>{stripeLimit}</small>
+            {r.final === 0 ? (
+              <p>
+                The measured fee rounds to ৳0.00. Confirm on Stripe to finish
+                without a card charge.
+              </p>
+            ) : (
+              <>
+                <small>{stripeLimit}</small>
+                {options.length > 0 && (
+                  <fieldset className="flowColumn">
+                    <legend>
+                      {locked
+                        ? "Included in this checkout"
+                        : "Combine unpaid pickups (optional)"}
+                    </legend>
+                    {options.map((x) => (
+                      <label key={x.id} className="minimumConsent">
+                        <input
+                          type="checkbox"
+                          checked={locked || selected.includes(x.id)}
+                          disabled={
+                            locked ||
+                            (extra.length >= 49 && !selected.includes(x.id))
+                          }
+                          onChange={(e) =>
+                            pick(
+                              e.target.checked
+                                ? [...selected, x.id]
+                                : selected.filter((key) => key !== x.id),
+                            )
+                          }
+                        />
+                        <span>
+                          {x.number} · {money(x.final)}
+                        </span>
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+              </>
+            )}
             {r.minimumFee != null && actualSubtotal < r.minimumFee && (
               <label className="minimumConsent">
                 <input
@@ -349,7 +420,10 @@ export function Detail({
                 </span>
               </label>
             )}
-            Stripe test checkout · {money(r.final)} · Use test cards only.
+            <b aria-live="polite">Checkout total · {money(combined)}</b>
+            {r.final !== 0 && (
+              <small>Stripe test checkout · Use test cards only</small>
+            )}
           </Form>
         ) : (
           <section className="panel">
@@ -465,7 +539,7 @@ export function List({
         <td>
           {t ? (
             <details open>
-              <summary>View details · {t.id}</summary>
+              <summary>View details · {t.gatewayId ?? t.id}</summary>
               {t.method} · {new Date(t.at).toLocaleString()} · {money(t.amount)}{" "}
               · {t.status}
             </details>

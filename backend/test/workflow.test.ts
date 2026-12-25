@@ -40,10 +40,11 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     fixture.checkout.sessions,
     "create",
     async (params: any, opts: any) => {
-      assert.equal(
-        params.line_items[0].price_data.unit_amount,
-        attempts < 2 ? 10000 : checkoutError ? 4 : 7000,
-      );
+      if (attempts < 3)
+        assert.equal(
+          params.line_items[0].price_data.unit_amount,
+          attempts < 2 ? 10000 : checkoutError ? 4 : 7000,
+        );
       assert.equal(params.line_items[0].price_data.currency, "bdt");
       if (checkoutError)
         throw Object.assign(Error(checkoutError), { code: checkoutError });
@@ -54,10 +55,14 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
       assert.ok(cancelRef);
       session = {
         id: "cs_" + ++attempts,
-        intentMetadata: params.payment_intent_data.metadata,
+        livemode: false,
+        intentMetadata: params.payment_intent_data?.metadata,
         metadata: params.metadata,
         mode: "payment",
-        amount_total: params.line_items[0].price_data.unit_amount,
+        amount_total: params.line_items.reduce(
+          (n: number, i: any) => n + i.price_data.unit_amount * i.quantity,
+          0,
+        ),
         currency: "bdt",
         status: "open",
         payment_status: "unpaid",
@@ -720,6 +725,85 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   assert.equal(paidSmall!.transactions.length, 1);
   assert.equal(paidSmall!.transactions[0].amount, 70);
   assert.equal((await customer("dashboard")).stats["Total paid"], 170);
+  const ready = async (kg: number, price: number, owner = customer) => {
+    await create("categories", { ...b, active: "true", price });
+    const ticket = await owner(
+      "requests",
+      { ...booking, items: [{ id: b.id, estimated: kg, price }] },
+      201,
+    );
+    const path = "requests/" + ticket.id + "/";
+    await admin(path + "assign", { operator: (await second("me")).id });
+    await second(path + "schedule", { date, slot });
+    await second(path + "collect", { [b.id]: kg });
+    await second(path + "confirm", {});
+    return { ...ticket, path, kg };
+  };
+  const finish = async (ticket: any) => {
+    await second(ticket.path + "process", {
+      item: b.id,
+      recycled: ticket.kg,
+      residual: 0,
+    });
+    await second(ticket.path + "complete", {});
+    const row = await Pickup.findById(ticket.id);
+    assert.equal(row!.status, "COMPLETED");
+    assert.equal(
+      row!.transactions.filter((t) => t.status === "PAID").length,
+      1,
+    );
+  };
+  const free = await ready(0.01, 0.1);
+  await customer(free.path + "pay", {});
+  assert.equal(session.amount_total, 0);
+  Object.assign(session, {
+    status: "complete",
+    payment_status: "no_payment_required",
+    payment_intent: null,
+  });
+  await webhook(200);
+  await webhook(200);
+  await finish(free);
+  const left = await ready(2, 20),
+    right = await ready(3, 15);
+  const pay = left.path + "pay",
+    group = { additional: [right.id] };
+  await customer(pay, { additional: [left.id] }, 400);
+  const foreign = await ready(1, 10, other);
+  await customer(pay, { additional: [foreign.id] }, 409);
+  assert.equal((await Pickup.findById(foreign.id))!.checkoutGroup, undefined);
+  checkoutError = "amount_too_small";
+  await customer(pay, { additional: [tiny.id] }, 422);
+  for (const key of [left.id, tiny.id]) {
+    const pending = await Pickup.findById(key);
+    assert.equal(pending!.checkoutGroup, undefined);
+    assert.equal(pending!.payment, "UNPAID");
+  }
+  checkoutError = "";
+  await customer(pay, { additional: [free.id] }, 409);
+  await customer(pay, group);
+  assert.equal(session.amount_total, 8500);
+  assert.equal((await customer(right.path + "pay", {})).url, session.url);
+  await customer(pay, { result: "cancelled", cancelRef });
+  for (const item of [left, right])
+    assert.equal((await Pickup.findById(item.id))!.payment, "FAILED");
+  await customer(pay, group);
+  Object.assign(session, {
+    payment_intent: "pi_combined",
+    status: "complete",
+    payment_status: "paid",
+    amount_total: 4000,
+  });
+  await webhook(400);
+  session.amount_total = 8500;
+  await webhook(200);
+  await webhook(200);
+  await finish(left);
+  await finish(right);
+  assert.equal((await customer("dashboard")).stats["Total paid"], 255);
+  console.log(
+    "Verified no-charge and combined 40 + 45, cancellation, retry, replay, recycling and completion",
+  );
   console.log(
     "Exact 0.04, legacy 70, consent, verified test webhook and single ledger entry passed",
   );
