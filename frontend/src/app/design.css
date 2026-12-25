@@ -660,6 +660,11 @@ footer .brand svg {
 .chatbox > button {
   padding: 12px;
 }
+/* Keep the checkout action outside the fixed launcher's path during scrolling. */
+.workspace .checkoutTotal ~ button {
+  margin-inline-end: max(0px, calc(62px - var(--gap)));
+  white-space: normal;
+}
 @media (min-width: 761px) {
   .materialStrip {
     padding-inline: 6%;

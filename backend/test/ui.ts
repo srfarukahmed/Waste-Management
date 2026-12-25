@@ -313,6 +313,29 @@ export async function run(tinyId: string) {
     assert.ok(await valid());
     assert.equal(await consent.inputValue(), "70");
     await fits();
+    const checkoutViewport = page.viewportSize()!;
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [844, 390],
+      [768, 1024],
+      [1366, 768],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const gap = await page.locator("form > button").evaluate((pay) => {
+        const chat = document.querySelector(".chatbox > button")!;
+        const launcher = chat.getBoundingClientRect();
+        const button = pay.getBoundingClientRect();
+        // Align the two centers vertically to reproduce the mobile collision.
+        window.scrollBy({
+          top: (button.top + button.bottom - launcher.top - launcher.bottom) / 2,
+          behavior: "instant",
+        });
+        return chat.getBoundingClientRect().left - pay.getBoundingClientRect().right;
+      });
+      assert.ok(gap >= 4, `Checkout clearance at ${width}x${height}: ${gap}px`);
+    }
+    await page.setViewportSize(checkoutViewport);
     await go("/dashboard/request-pickup");
     await fits();
     await page.check("input[type=checkbox]");

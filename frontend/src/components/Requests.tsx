@@ -420,7 +420,9 @@ export function Detail({
                 </span>
               </label>
             )}
-            <b aria-live="polite">Checkout total · {money(combined)}</b>
+            <b className="checkoutTotal" aria-live="polite">
+              Checkout total · {money(combined)}
+            </b>
             {r.final !== 0 && (
               <small>Stripe test checkout · Use test cards only</small>
             )}
