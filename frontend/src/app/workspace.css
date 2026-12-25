@@ -292,6 +292,13 @@ main:not(.flowColumn) .cards .panel:hover {
 .tile p {
   margin: 20px;
 }
+/* The sidebar can resize a report before Recharts measures its new width. */
+.reports .recharts-responsive-container {
+  container-type: inline-size;
+}
+.reports .recharts-wrapper {
+  max-width: 100cqi;
+}
 .subStats {
   padding: 16px;
   gap: 10px;

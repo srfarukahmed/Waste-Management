@@ -4,7 +4,7 @@ ReLoop coordinates household and business waste collection in Dhaka. Customers b
 
 **[Open ReLoop](https://loopkind-waste-management.vercel.app/)** · [Services](https://loopkind-waste-management.vercel.app/services) · [Waste categories](https://loopkind-waste-management.vercel.app/waste-categories) · [Sign in](https://loopkind-waste-management.vercel.app/login) · [Register](https://loopkind-waste-management.vercel.app/register) · [API health](https://loopkind-api.onrender.com/health)
 
-[Folder structure](#folder-structure) · [Local demo](#local-demo) · [Persistent setup](#persistent-setup) · [Challenge features](#challenge-features) · [Deployment](#deployment) · [Verification guide](VERIFICATION.md)
+[Folder structure](#folder-structure) · [Local demo](#local-demo) · [Persistent setup](#persistent-setup) · [Challenge features](#challenge-features) · [Deployment](#deployment) · [Testing](#testing)
 
 > Payments use **Stripe test mode** and Bangladeshi taka (BDT). Use the local demo for walkthroughs that create or change records.
 
@@ -132,8 +132,7 @@ Waste-Management/
 │   ├── .env.example               Backend configuration template
 │   └── package.json               Backend scripts and dependencies
 ├── render.yaml                    Render service blueprint
-├── README.md                      Features, setup and deployment
-└── VERIFICATION.md                Test instructions and assignment coverage
+└── README.md                      Features, setup, deployment and testing
 ```
 
 ## Local demo
@@ -201,4 +200,33 @@ Uploads accept JPEG, PNG and WebP up to 5,000,000 bytes. The server checks the f
 
 Set Render's `APP_URL` to the canonical HTTPS frontend origin. Update Google and Stripe callbacks for that environment. Run initial admin setup once against a new database, then verify [the deployed catalog](https://loopkind-waste-management.vercel.app/api/catalog) and sign-in.
 
-See [VERIFICATION.md](VERIFICATION.md) for build commands, automated coverage, provider checks and the challenge checklist.
+## Testing
+
+After installing dependencies, run these checks from the repository root in PowerShell.
+
+```powershell
+npm.cmd --prefix frontend run check
+npm.cmd --prefix backend run build
+npm.cmd --prefix backend test
+```
+
+The [workflow suite](backend/test/workflow.test.ts) starts a temporary MongoDB replica set and disposable services. It checks permissions, ownership, saved rates, billing, duplicate events, notifications, recycling and assistant responses. External service responses are simulated. A simulated Cloudinary 503 exercises fallback storage.
+
+### Browser tests
+
+Install Microsoft Edge, stop any running frontend development server and use a fresh terminal. Keep ports 3301 and 4401 free. Build the frontend with the same gateway origin that the test will start.
+
+```powershell
+$env:API_ORIGIN = "http://localhost:4401"
+$env:TEST_API_PORT = "4401"
+$env:TEST_WEB_PORT = "3301"
+$env:UI_TEST = "1"
+npm.cmd --prefix frontend run build
+npm.cmd --prefix backend test
+```
+
+The [Playwright checks](backend/test/ui.ts) cover role navigation, forms, search, checkout clearance and chart resizing when the operator sidebar appears. The test starts both servers. Close the terminal afterwards and rebuild with the intended `API_ORIGIN` before serving another environment.
+
+### Provider checks
+
+Use an isolated database and test credentials. Confirm that Google sign-in survives reload, an uploaded Cloudinary image loads on the profile, and a Stripe Sandbox payment reaches all three dashboards. Check cancellation, retry, combined bills and zero-cost checkout. Ask the guide about a previous payment and confirm that it directs the customer to **Dashboard → Payments → View details** without returning private records.

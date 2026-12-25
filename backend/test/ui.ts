@@ -360,6 +360,30 @@ export async function run(legacyId: string) {
       await page.waitForSelector("table");
       await fits();
       if (role === "operator") {
+        // A settled layout check misses the frame before Recharts remeasures.
+        const original = page.viewportSize()!;
+        for (const [from, to] of [[844, 1024], [940, 941], [1100, 1101], [1440, 1024]]) {
+          await page.setViewportSize({ width: from, height: 860 });
+          await page.waitForFunction(() => {
+            const charts = document.querySelectorAll(".reports .recharts-wrapper");
+            return charts.length === 2 && Array.from(charts).every((chart) => {
+              const box = chart.closest(".recharts-responsive-container")!;
+              return Math.abs(chart.clientWidth - box.clientWidth) <= 1;
+            });
+          }, undefined, { timeout: 5000 });
+          await page.evaluate(() => {
+            const root = document.documentElement;
+            delete root.dataset.resizeOverflow;
+            window.addEventListener("resize", () => {
+              root.dataset.resizeOverflow = String(root.scrollWidth - root.clientWidth);
+            }, { once: true });
+          });
+          await page.setViewportSize({ width: to, height: 860 });
+          const frame = page.locator("html[data-resize-overflow]");
+          assert.equal(await frame.getAttribute("data-resize-overflow"), "0", `${from} → ${to}`);
+          await checkWidth();
+        }
+        await page.setViewportSize(original);
         await go("/admin/dashboard");
         await page.waitForURL("**/403");
       }
