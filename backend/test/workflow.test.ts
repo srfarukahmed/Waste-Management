@@ -695,6 +695,29 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     },
   );
   await request("assistant", { messages: [] }, "", "", 400);
+  for (const [text, expected] of [
+    ["Tell me my last payment amount", "private payment records"],
+    ["How much did I pay for my last pickup?", "Dashboard → Payments"],
+    ["Where is my paper pickup receipt?", "View details"],
+    ["Amar last payment koto?", "Dashboard → Payments"],
+    ["আমার শেষ পেমেন্ট কত ছিল?", "ব্যক্তিগত পেমেন্ট"],
+    ["আমি কত টাকা দিয়েছি?", "ব্যক্তিগত পেমেন্ট"],
+    ["How do I pay my bill?", "Pay Now"],
+    ["পেমেন্ট ব্যর্থ হলে কী করব?", "Retry payment"],
+    ["Can I combine small bills?", "no surcharge"],
+  ]) {
+    const { data } = await request("assistant", {
+      geminiOptIn: true,
+      messages: [{ role: "user", text }],
+    });
+    assert.equal(data.mode, "guide");
+    assert.ok(data.text.includes(expected), text);
+    assert.doesNotMatch(data.text, /৳|accepted materials/i);
+  }
+  const localPayment = await request("assistant", {
+    messages: [{ role: "user", text: "Tell me my last payment amount" }],
+  });
+  assert.match(localPayment.data.text, /Dashboard → Payments/);
   for (const [text, geminiOptIn] of [
     ["Paper", false],
     ["fail", true],

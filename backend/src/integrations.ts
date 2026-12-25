@@ -1,4 +1,4 @@
-import { guide } from "./guide.js";
+import { guide, isPaymentQuestion } from "./guide.js";
 import express from "express";
 import { v2 as cloud } from "cloudinary";
 import { fileTypeFromBuffer } from "file-type";
@@ -94,10 +94,12 @@ integrations.post("/api/assistant", express.json(), async (req, res) => {
     /\b(?:minimum|ন্যূনতম|areas?|coverage|pickups?|bookings?|prices?|costs?|fees?|rates?)\b|kg\b|এলাকা|পিকআপ|দাম|খরচ|কেজি|ঠিকানা/i.test(
       question,
     );
-  const privateData = messages.some(({ text }) =>
-    /@|https?:|(?:[0-9০-৯][ .()-]*){7}|LK-[a-f0-9]{12}|password|passport|address|phone number|পাসওয়ার্ড|ফোন নম্বর|ঠিকানা/i.test(
-      text,
-    ),
+  const privateData = messages.some(
+    ({ role, text }) =>
+      (role === "user" && isPaymentQuestion(text)) ||
+      /@|https?:|(?:[0-9০-৯][ .()-]*){7}|LK-[a-f0-9]{12}|password|passport|address|phone number|পাসওয়ার্ড|ফোন নম্বর|ঠিকানা/i.test(
+        text,
+      ),
   );
   if (
     req.body.geminiOptIn !== true ||

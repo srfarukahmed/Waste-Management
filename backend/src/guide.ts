@@ -1,5 +1,47 @@
 import { records } from "./db.js";
 type Message = { role: string; text: string };
+
+// Payment questions are handled locally, before area and material matching.
+export function isPaymentQuestion(text: string) {
+  return /\b(?:payments?|pay|paid|paying|bills?|billing|receipts?|transactions?|invoices?|refunds?|stripe|checkout|balance due|amount due|outstanding balance|baki)\b|পেমেন্ট|বিল(?:টি|টা|ের)?(?:\s|$|[?!।])|রসিদ|লেনদেন|পরিশোধ|বকেয়া|টাকা (?:দিয়েছি|দিয়েছিলাম|কেটেছে)/i.test(
+    text.normalize("NFC"),
+  );
+}
+
+function paymentHelp(q: string, bn: boolean) {
+  const history = bn
+    ? "আমি ব্যক্তিগত পেমেন্টের তথ্য দেখতে পারি না। আপনার Customer অ্যাকাউন্টে লগইন করে Dashboard → Payments খুলুন। টাকার পরিমাণ, তারিখ ও স্ট্যাটাস জানতে View details দেখুন।"
+    : "I can’t see your private payment records. Sign in as a customer and open Dashboard → Payments. Choose View details for the amount, date and status.";
+  if (
+    /\b(?:failed|declined|retry|cancelled|canceled)\b|ব্যর্থ|বাতিল|আবার চেষ্টা/i.test(
+      q,
+    )
+  )
+    return (
+      history +
+      (bn
+        ? " পেমেন্ট ব্যর্থ হলে Dashboard → Requests থেকে পিকআপটি খুলে Retry payment বেছে নিন।"
+        : " If it failed, open the pickup in Dashboard → Requests and choose Retry payment.")
+    );
+  if (
+    /\b(?:minimum|combine|combined|small|limit)\b|ন্যূনতম|একসাথে|একসঙ্গে|ছোট বিল/i.test(
+      q,
+    )
+  )
+    return bn
+      ? "পিকআপে ন্যূনতম ফি নেই। Stripe ছোট বিল না নিলে Dashboard → Requests থেকে পিকআপটি খুলে অন্য যোগ্য বকেয়া বিল যোগ করুন অথবা পরের বিলের জন্য অপেক্ষা করুন। বাড়তি ফি নেই।"
+      : "No minimum pickup fee. If Stripe declines a small bill, open the pickup in Dashboard → Requests and combine eligible unpaid bills or wait for another bill. There is no surcharge.";
+  if (
+    /\b(?:how|where|when) (?:do i |can i |should i |to )?(?:pay|checkout)\b|\bpayment methods?\b|(?:পেমেন্ট|পরিশোধ).*(?:করব|করতে)|payment korbo/i.test(
+      q,
+    )
+  )
+    return bn
+      ? "চূড়ান্ত ফি নির্ধারণ হলে Dashboard → Requests থেকে পিকআপটি খুলুন। Pay Now বেছে নিয়ে Stripe টেস্ট চেকআউট শেষ করুন। রসিদ পাবেন Dashboard → Payments-এ।"
+      : "Once the fee is confirmed, open the pickup in Dashboard → Requests. Choose Pay Now and complete Stripe test checkout. Find your receipt in Dashboard → Payments.";
+  return history;
+}
+
 const tips = [
   [
     /plastic|bottle|\bpet\b|প্লাস্টিক|বোতল/i,
@@ -35,6 +77,7 @@ const tips = [
 export async function guide(messages: Message[]) {
   const q = messages.at(-1)!.text,
     bn = /[\u0980-\u09FF]/.test(q);
+  if (isPaymentQuestion(q)) return paymentHelp(q, bn);
   const say = (en: string, bd: string) => (bn ? bd : en);
   const areas = await records
     .find({ active: true, kind: "areas" })
