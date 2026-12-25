@@ -24,6 +24,7 @@ import {
   weight,
   maxFee,
   fee,
+  applyWeightPricing,
   units,
 } from "./db.js";
 import { report } from "./report.js";
@@ -90,6 +91,7 @@ app.get("/api/dashboard", async (_, res) => {
     report(u),
     catalog(admin),
   ]);
+  requests.forEach(applyWeightPricing);
   const directory = admin
     ? (
         await users
@@ -314,10 +316,8 @@ app.post("/api/requests/:id/:action", async (req, res) => {
       r.proof = image.parse(v.proof);
       r.notes = optional.parse(v.notes);
       r.collectedAt = new Date();
-      const measured = fee(r.items, "actual");
-      // Respect the price terms of pre-existing bookings only.
-      r.final =
-        r.minimumFee == null ? measured : Math.max(r.minimumFee, measured);
+      applyWeightPricing(r);
+      r.final = fee(r.items, "actual");
       check(
         r.final <= maxFee,
         "The maximum fee is ৳999,999.99. Check the weights before collection.",
@@ -326,6 +326,7 @@ app.post("/api/requests/:id/:action", async (req, res) => {
       break;
     case "confirm":
       check(op && r.status === "COLLECTED");
+      applyWeightPricing(r);
       next = "AWAITING_PAYMENT";
       break;
     case "process": {

@@ -379,6 +379,18 @@ export function Detail({
                         ? "Included in this checkout"
                         : "Combine unpaid pickups (optional)"}
                     </legend>
+                    {!locked && options.length > 1 && options.length <= 49 && (
+                      <label className="minimumConsent">
+                        <input
+                          type="checkbox"
+                          checked={extra.length === options.length}
+                          onChange={(e) =>
+                            pick(e.target.checked ? options.map((x) => x.id) : [])
+                          }
+                        />
+                        Combine all eligible pickups
+                      </label>
+                    )}
                     {options.map((x) => (
                       <label key={x.id} className="minimumConsent">
                         <input
@@ -404,21 +416,6 @@ export function Detail({
                   </fieldset>
                 )}
               </>
-            )}
-            {r.minimumFee != null && actualSubtotal < r.minimumFee && (
-              <label className="minimumConsent">
-                <input
-                  type="checkbox"
-                  name="minimumConsent"
-                  value={String(r.minimumFee)}
-                  required
-                />
-                <span>
-                  My weight-based fee is {money(actualSubtotal)}. I agree to pay
-                  the minimum pickup charge of{" "}
-                  <strong>{money(r.minimumFee)}</strong>.
-                </span>
-              </label>
             )}
             <b className="checkoutTotal" aria-live="polite">
               Checkout total · {money(combined)}

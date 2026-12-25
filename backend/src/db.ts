@@ -129,6 +129,23 @@ export const fee = (items: any[], key: string) =>
   Math.round(
     items.reduce((s, i) => s + units(i.price) * units(i[key]), 0) / 100,
   ) / 100;
+// Quote legacy bookings without rewriting the database during dashboard reads.
+// Never change the amount of a reserved checkout or a historical receipt.
+export function applyWeightPricing(r: InstanceType<typeof Pickup>) {
+  if (
+    r.minimumFee == null ||
+    r.checkout ||
+    r.checkoutGroup ||
+    r.payment === "PAID" ||
+    r.payment === "PENDING" ||
+    !["REQUESTED", "APPROVED", "SCHEDULED", "COLLECTED", "AWAITING_PAYMENT"].includes(r.status!)
+  )
+    return;
+  r.estimated = fee(r.items, "estimated");
+  if (r.final != null) r.final = fee(r.items, "actual");
+  r.minimumFee = undefined;
+  r.minimumAcceptedAt = undefined;
+}
 export function person(x: any) {
   return {
     id: String(x._id),

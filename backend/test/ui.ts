@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import assert from "node:assert/strict";
-export async function run(tinyId: string) {
+export async function run(legacyId: string) {
   const port = Number(process.env.TEST_WEB_PORT || 3000);
   const next = createRequire(import.meta.url)(
     "../../frontend/node_modules/next",
@@ -302,16 +302,9 @@ export async function run(tinyId: string) {
       const res = await page.request.get("http://localhost:" + port + bad);
       assert.equal(res.status(), 404, bad);
     }
-    await go("/dashboard/requests/" + tinyId);
-    const consent = page.locator('input[name="minimumConsent"]');
-    await consent.waitFor();
-    assert.equal(await consent.isChecked(), false);
-    const valid = () =>
-      consent.evaluate((el: HTMLInputElement) => el.checkValidity());
-    assert.equal(await valid(), false);
-    await consent.check();
-    assert.ok(await valid());
-    assert.equal(await consent.inputValue(), "70");
+    await go("/dashboard/requests/" + legacyId);
+    await page.getByText("Checkout total · ৳80.00", { exact: true }).waitFor();
+    assert.equal(await page.locator('input[name="minimumConsent"]').count(), 0);
     await fits();
     const checkoutViewport = page.viewportSize()!;
     for (const [width, height] of [

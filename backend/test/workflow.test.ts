@@ -43,7 +43,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
       if (attempts < 3)
         assert.equal(
           params.line_items[0].price_data.unit_amount,
-          attempts < 2 ? 10000 : checkoutError ? 4 : 7000,
+          attempts < 2 ? 10000 : checkoutError ? 4 : 8000,
         );
       assert.equal(params.line_items[0].price_data.currency, "bdt");
       if (checkoutError)
@@ -625,7 +625,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
     assert.ok(!unchanged!.minimumAcceptedAt);
   }
   checkoutError = "";
-  // Exercise legacy consent on a separate pre-policy pickup.
+  // An old minimum cannot override the saved rate, even after collection.
   const legacy = await customer(
     "requests",
     { ...booking, items: [{ id: b.id, estimated: 0.02, price: 2 }] },
@@ -633,17 +633,26 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   );
   await Pickup.updateOne(
     { _id: legacy.id },
-    { $set: { minimumFee: 70, estimated: 70 } },
+    { $set: { minimumFee: 90, estimated: 90 } },
   );
   const legacyPath = "requests/" + legacy.id + "/";
   await admin(legacyPath + "assign", { operator: (await second("me")).id });
   await second(legacyPath + "schedule", { date, slot });
-  await second(legacyPath + "collect", { [b.id]: 0.02 });
+  await second(legacyPath + "collect", { [b.id]: 40 });
+  assert.equal((await Pickup.findById(legacy.id))!.final, 80);
   await second(legacyPath + "confirm", {});
-  await customer(legacyPath + "pay", {}, 400);
-  await customer(legacyPath + "pay", { minimumConsent: "1" }, 400);
-  await customer(legacyPath + "pay", { minimumConsent: "70" });
-  assert.ok((await Pickup.findById(legacy.id))!.minimumAcceptedAt);
+  await Pickup.updateOne(
+    { _id: legacy.id },
+    { $set: { minimumFee: 90, final: 90 } },
+  );
+  const legacyQuote = (await customer("dashboard")).requests.find(
+    (x: any) => x.id === legacy.id,
+  );
+  assert.equal(legacyQuote.final, 80);
+  assert.equal(legacyQuote.minimumFee, undefined);
+  assert.equal((await Pickup.findById(legacy.id))!.final, 90);
+  await customer(legacyPath + "pay", { minimumConsent: "90" });
+  assert.equal((await Pickup.findById(legacy.id))!.final, 80);
   assert.equal(attempts, 3);
   await create("categories", { ...b, active: "true", price: 20 });
   await create("areas", { name: "Temporary", city: "New City" });
@@ -714,7 +723,7 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   if (!process.env.UI_TEST) stub.mock.restore();
   if (process.env.UI_TEST) await (await import("./ui.js")).run(legacy.id);
   Object.assign(session, {
-    payment_intent: "pi_minimum",
+    payment_intent: "pi_weight",
     status: "complete",
     payment_status: "paid",
   });
@@ -723,8 +732,8 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   const paidSmall = await Pickup.findById(legacy.id);
   assert.equal(paidSmall!.payment, "PAID");
   assert.equal(paidSmall!.transactions.length, 1);
-  assert.equal(paidSmall!.transactions[0].amount, 70);
-  assert.equal((await customer("dashboard")).stats["Total paid"], 170);
+  assert.equal(paidSmall!.transactions[0].amount, 80);
+  assert.equal((await customer("dashboard")).stats["Total paid"], 180);
   const ready = async (kg: number, price: number, owner = customer) => {
     await create("categories", { ...b, active: "true", price });
     const ticket = await owner(
@@ -800,11 +809,11 @@ test("Three roles, protected ownership, pricing, payment replay and recycling", 
   await webhook(200);
   await finish(left);
   await finish(right);
-  assert.equal((await customer("dashboard")).stats["Total paid"], 255);
+  assert.equal((await customer("dashboard")).stats["Total paid"], 265);
   console.log(
     "Verified no-charge and combined 40 + 45, cancellation, retry, replay, recycling and completion",
   );
   console.log(
-    "Exact 0.04, legacy 70, consent, verified test webhook and single ledger entry passed",
+    "Exact 0.04, legacy weight pricing, verified test webhook and single ledger entry passed",
   );
 });

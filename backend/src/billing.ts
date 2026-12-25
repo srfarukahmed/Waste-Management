@@ -10,7 +10,7 @@ import {
   errors,
   origin,
   units,
-  fee,
+  applyWeightPricing,
   id,
   save,
 } from "./db.js";
@@ -240,6 +240,7 @@ export function createBilling(
         }).session(session);
         const selected = ordered(rows, ids);
         for (const bill of selected) {
+          applyWeightPricing(bill);
           check(
             !bill.checkout &&
               bill.final != null &&
@@ -254,18 +255,6 @@ export function createBilling(
             "Checkout changed. Refresh and retry.",
             409,
           );
-          if (
-            bill.minimumFee != null &&
-            fee(bill.items, "actual") < bill.minimumFee &&
-            !bill.minimumAcceptedAt
-          ) {
-            check(
-              bill.id === r.id &&
-                req.body.minimumConsent === String(bill.minimumFee),
-              "Confirm the minimum pickup charge on this bill first",
-              400,
-            );
-          }
           if (!bill.checkoutGroup) {
             bill.checkoutGroup = ids;
             await bill.save({ session });
@@ -374,11 +363,6 @@ export function createBilling(
             409,
           );
           if (row.checkout) continue;
-          if (
-            row.minimumFee != null &&
-            fee(row.items, "actual") < row.minimumFee
-          )
-            row.minimumAcceptedAt = new Date();
           row.payment = "PENDING";
           row.checkout = s.id;
           await row.save({ session });
