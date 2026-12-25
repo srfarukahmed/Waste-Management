@@ -4,7 +4,7 @@ ReLoop coordinates household and business waste collection in Dhaka. Customers b
 
 **[Open ReLoop](https://loopkind-waste-management.vercel.app/)** · [Services](https://loopkind-waste-management.vercel.app/services) · [Waste categories](https://loopkind-waste-management.vercel.app/waste-categories) · [Sign in](https://loopkind-waste-management.vercel.app/login) · [Register](https://loopkind-waste-management.vercel.app/register) · [API health](https://loopkind-api.onrender.com/health)
 
-[Local demo](#local-demo) · [Persistent setup](#persistent-setup) · [Challenge features](#challenge-features) · [Deployment](#deployment) · [Verification guide](VERIFICATION.md)
+[Folder structure](#folder-structure) · [Local demo](#local-demo) · [Persistent setup](#persistent-setup) · [Challenge features](#challenge-features) · [Deployment](#deployment) · [Verification guide](VERIFICATION.md)
 
 > Payments use **Stripe test mode** and Bangladeshi taka (BDT). Use the local demo for walkthroughs that create or change records.
 
@@ -88,6 +88,53 @@ Browser → Next.js (frontend) → /api/* → Express gateway (backend)
 The [frontend](frontend/) and [backend](backend/) have separate package manifests and lockfiles. The [gateway](backend/src/gateway.ts) rotates requests through each pool in round-robin order. The default `SERVICE=all` runs one Node process with private listeners on ports 4101–4105, including two operations listeners. This configuration shares one process and has no health-based failover.
 
 For independent processes, run `SERVICE=identity`, `operations`, `integrations` and `billing` on private addresses. Run `SERVICE=gateway` publicly with comma-separated `IDENTITY_URLS`, `OPERATIONS_URLS`, `INTEGRATIONS_URLS` and `BILLING_URLS`. Share the application origin, database and auth secret across the services that use them. Keep provider settings consistent for catalog availability, authentication and image validation.
+
+## Folder structure
+
+The frontend and backend each have their own dependencies, build scripts and environment template. The tree highlights the main entry points.
+
+```text
+Waste-Management/
+├── frontend/
+│   ├── public/                    Pickup illustration and static assets
+│   ├── src/
+│   │   ├── app/
+│   │   │   ├── [[...path]]/
+│   │   │   │   └── page.tsx       Public and role-specific page routing
+│   │   │   ├── layout.tsx         Root layout and metadata
+│   │   │   ├── loading.tsx        Loading state
+│   │   │   └── error.tsx          Error boundary
+│   │   ├── components/            Public pages, dashboards, forms, maps and chat
+│   │   ├── catalog.ts             Public catalog fetching and caching
+│   │   ├── lib.ts                 Shared types, API client and pricing helpers
+│   │   ├── proxy.ts               Request routing and HTTP status handling
+│   │   └── sync.ts                Catalog and dashboard refresh logic
+│   ├── .env.example               Frontend configuration template
+│   ├── next.config.mjs            Next.js configuration and API rewrites
+│   └── package.json               Frontend scripts and dependencies
+├── backend/
+│   ├── src/
+│   │   ├── start.ts               Service startup and upstream pools
+│   │   ├── gateway.ts             API routing and round-robin load balancing
+│   │   ├── auth.ts                Authentication, JWTs and role checks
+│   │   ├── accounts.ts            Account administration
+│   │   ├── operations.ts          Catalog, dispatch and collection lifecycle
+│   │   ├── billing.ts             Stripe checkout and payment verification
+│   │   ├── db.ts                  MongoDB models, validation and notifications
+│   │   ├── report.ts              Dashboard aggregation pipelines
+│   │   ├── integrations.ts        Image uploads and Gemini requests
+│   │   ├── guide.ts               Local recycling guidance
+│   │   └── setup.ts               First administrator provisioning
+│   ├── test/
+│   │   ├── demo.ts                Disposable local preview
+│   │   ├── workflow.test.ts       API and business workflow tests
+│   │   └── ui.ts                  Playwright browser checks
+│   ├── .env.example               Backend configuration template
+│   └── package.json               Backend scripts and dependencies
+├── render.yaml                    Render service blueprint
+├── README.md                      Features, setup and deployment
+└── VERIFICATION.md                Test instructions and assignment coverage
+```
 
 ## Local demo
 
