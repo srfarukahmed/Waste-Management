@@ -1,4 +1,4 @@
-import { api, type Data } from "./lib";
+import { api, loadInitialData, readApiResponse, type Data } from "./lib";
 const key = "loopkind:public-catalog:v3";
 // Only the anonymous, public catalogue is reusable. Booking and checkout always
 // use the authenticated dashboard response and server-side prices.
@@ -16,8 +16,10 @@ export function cachedCatalog(): { data: Data; fresh: boolean } | undefined {
       return { data: cached.data, fresh: age < 30000 };
   } catch {}
 }
-export async function refreshCatalog(): Promise<Data> {
-  const data = await api("/catalog", undefined, false);
+export async function refreshCatalog(signal?: AbortSignal): Promise<Data> {
+  const data = signal
+    ? await readApiResponse("/catalog", await loadInitialData("/catalog", signal))
+    : await api("/catalog", undefined, false);
   try {
     sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), data }));
   } catch {}

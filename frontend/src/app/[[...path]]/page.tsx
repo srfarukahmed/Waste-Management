@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { api, Data, home, Person } from "../../lib";
+import { api, Data, home, loadInitialData, Person } from "../../lib";
 import { Public } from "../../components/Public";
 import { Dashboard } from "../../components/Dashboard";
 import { Chat } from "../../components/Common";
@@ -20,6 +20,8 @@ export default function Page() {
   useEffect(() => {
     if (awaitingApi) return;
     let active = true;
+    const controller = new AbortController();
+    const busy = "Too many requests. Please wait before trying again.";
     (async () => {
       try {
         if (location.search.includes("pickup=1"))
@@ -33,10 +35,20 @@ export default function Page() {
           ? null
           : cached?.fresh
             ? cached.data
-            : refreshCatalog().catch(() => null);
-        const session = await fetch("/api/auth/get-session", {
-          cache: "no-store",
-        }).then((r) => (r.ok ? r.json() : null));
+            : refreshCatalog(controller.signal).catch((error) =>
+                Error(
+                  error?.status === 429
+                    ? busy
+                    : "Catalogue unavailable. Please try again.",
+                ),
+              );
+        const sessionResponse = await loadInitialData(
+          "/auth/get-session",
+          controller.signal,
+        );
+        if (sessionResponse.status === 429 && (locked || path === "/welcome"))
+          throw Error(busy);
+        const session = sessionResponse.ok ? await sessionResponse.json() : null;
         if (!active) return;
         if (session?.user) {
           const me: Person = await api("/me");
@@ -66,11 +78,13 @@ export default function Page() {
               "Checkout could not be verified. Check the payment status before retrying.",
             ),
           );
-        const response: Data = locked ? await api("/dashboard") : await catalog;
+        const response: Data | Error = locked
+          ? await api("/dashboard")
+          : await catalog;
         if (!active) return;
-        if (!response) {
+        if (response instanceof Error) {
           if (cached) return;
-          throw Error("Catalogue unavailable. Please try again.");
+          throw response;
         }
         if (
           response.requests?.some(
@@ -85,6 +99,7 @@ export default function Page() {
     })();
     return () => {
       active = false;
+      controller.abort();
     };
   }, [path, locked, awaitingApi]);
   if (awaitingApi) {
