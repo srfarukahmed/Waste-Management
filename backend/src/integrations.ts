@@ -1,8 +1,5 @@
 import { guide, isPaymentQuestion } from "./guide.js";
 import express from "express";
-import { v2 as cloud } from "cloudinary";
-import { fileTypeFromBuffer } from "file-type";
-import sharp from "sharp";
 import multer from "multer";
 import { z } from "zod";
 import { protect } from "./auth.js";
@@ -38,9 +35,15 @@ integrations.post(
   async (req, res) => {
     const f = req.file;
     check(
-      f &&
-        ["image/jpeg", "image/webp", "image/png"].includes(f.mimetype) &&
-        (await fileTypeFromBuffer(f.buffer))?.mime === f.mimetype,
+      f && ["image/jpeg", "image/webp", "image/png"].includes(f.mimetype),
+      "Invalid image",
+    );
+    const [{ fileTypeFromBuffer }, { default: sharp }] = await Promise.all([
+      import("file-type"),
+      import("sharp"),
+    ]);
+    check(
+      (await fileTypeFromBuffer(f.buffer))?.mime === f.mimetype,
       "Invalid image",
     );
     const clean = await sharp(f.buffer, { limitInputPixels: 24000000 })
@@ -55,6 +58,7 @@ integrations.post(
       });
     if (localImages && !process.env.CLOUDINARY_API_SECRET)
       return res.json({ url: await storePreviewImage(clean) });
+    const { v2: cloud } = await import("cloudinary");
     cloud.config({
       cloud_name: env("CLOUDINARY_CLOUD_NAME"),
       api_key: env("CLOUDINARY_API_KEY"),

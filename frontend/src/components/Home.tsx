@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { Data, money, weightCharge } from "../lib";
 
-export function Intro({ data, pickup }: { data: Data; pickup: string }) {
+export function Intro({ data, pickup }: { data?: Data; pickup: string }) {
   const reduce = useReducedMotion();
   const [paused, pause] = useState(false);
   return (
@@ -44,25 +44,31 @@ export function Intro({ data, pickup }: { data: Data; pickup: string }) {
           <a className="btn" href={pickup}>
             Request Waste Pickup <ArrowUpRight size={19} />
           </a>
-          <a href="#estimate" className="btn outline">
-            Estimate cost <ArrowDown size={17} />
+          <a
+            href={data?.categories.length ? "#estimate" : "#materials"}
+            className="btn outline"
+          >
+            {data?.categories.length ? "Estimate cost" : "View materials"}{" "}
+            <ArrowDown size={17} />
           </a>
         </div>
         <div className="facts">
           <a href="#materials">
-            {data.categories.length} material{" "}
-            {data.categories.length === 1 ? "category" : "categories"}
+            {data
+              ? `${data.categories.length} material ${data.categories.length === 1 ? "category" : "categories"}`
+              : "Material categories"}
           </a>
           <a href="#areas">
-            {data.areas.length} pickup{" "}
-            {data.areas.length === 1 ? "area" : "areas"}
+            {data
+              ? `${data.areas.length} pickup ${data.areas.length === 1 ? "area" : "areas"}`
+              : "Pickup areas"}
           </a>
           <a href="/services">
             Explore Services <ArrowUpRight size={15} />
           </a>
         </div>
       </section>
-      {data.categories.length > 0 && (
+      {data && data.categories.length > 0 && (
         <div className="materialStrip" data-paused={paused}>
           <div className="beltWindow">
             <div className="belt">

@@ -116,10 +116,14 @@ export function Public({
   path,
   user,
   data,
+  loading = false,
+  catalogError,
 }: {
   path: string;
   user?: Person;
   data: Data;
+  loading?: boolean;
+  catalogError?: string;
 }) {
   const [open, toggle] = useState(false);
   const pickup = user
@@ -130,6 +134,13 @@ export function Public({
   const index = path === "/",
     services = path === "/services",
     auth = ["/login", "/register"].includes(path);
+  const pending = loading || !!catalogError;
+  useEffect(() => {
+    if (pending || !location.hash) return;
+    const id = location.hash.slice(1);
+    if (data.categories.some((entry) => entry.id === id) || id === "estimate")
+      document.getElementById(id)?.scrollIntoView();
+  }, [pending, path]);
   const [title, copy] = info[path] || [
     "404 · Page not found",
     "We couldn’t find that page.",
@@ -170,7 +181,7 @@ export function Public({
         />
       ) : (
         <main className={index ? "landing" : "publicPage"}>
-          {index && <Intro data={data} pickup={pickup} />}
+          {index && <Intro data={pending ? undefined : data} pickup={pickup} />}
           {index || services || path === "/waste-categories" ? (
             <section id="materials">
               <small>Collection guide</small>
@@ -209,7 +220,18 @@ export function Public({
                   </article>
                 ))}
               </div>
-              {!data.categories.length && <p>No active services listed yet.</p>}
+              {loading ? (
+                <p role="status">Loading materials and prices…</p>
+              ) : catalogError ? (
+                <div role="alert">
+                  <p>{catalogError}</p>
+                  <button className="btn" onClick={() => location.reload()}>
+                    Try again
+                  </button>
+                </div>
+              ) : (
+                !data.categories.length && <p>No active services listed yet.</p>
+              )}
             </section>
           ) : (
             <section>
@@ -286,7 +308,16 @@ export function Public({
               <section id="areas">
                 <small>Service coverage</small>
                 <h2>Where we collect</h2>
-                <AreaMap areas={data.areas} />
+                {loading ? (
+                  <p role="status">Loading pickup areas…</p>
+                ) : catalogError ? (
+                  <p>
+                    Pickup areas are temporarily unavailable.{" "}
+                    <a href="#materials">Try again above</a>
+                  </p>
+                ) : (
+                  <AreaMap areas={data.areas} />
+                )}
               </section>
               <section className="faqs">
                 <small>Before you book</small>
@@ -370,6 +401,7 @@ export function Public({
           </div>
           <div className="flowColumn">
             <b>Materials</b>
+            {pending && <a href="/waste-categories">View categories</a>}
             {data.categories.map((c) => (
               <a key={c.id} href={"/waste-categories#" + c.id}>
                 {c.name}

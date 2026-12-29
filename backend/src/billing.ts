@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { z } from "zod";
-import Stripe from "stripe";
+import type Stripe from "stripe";
 import express from "express";
 import { protect, only } from "./auth.js";
 import {
@@ -16,14 +16,15 @@ import {
 } from "./db.js";
 
 export function createBilling(
-  stripe = () => {
+  stripe: () => Stripe | Promise<Stripe> = async () => {
     check(
       /^(?:rk|sk)_test_/.test(process.env.STRIPE_SECRET_KEY ?? "") &&
         process.env.STRIPE_WEBHOOK_SECRET,
       "Stripe test checkout is not connected. You have not been charged.",
       409,
     );
-    return new Stripe(env("STRIPE_SECRET_KEY"));
+    const { default: StripeClient } = await import("stripe");
+    return new StripeClient(env("STRIPE_SECRET_KEY"));
   },
 ) {
   const billing = express();
@@ -105,7 +106,7 @@ export function createBilling(
     "/api/stripe/webhook",
     express.raw({ type: "application/json" }),
     async (req, res) => {
-      const client = stripe();
+      const client = await stripe();
       let event: Stripe.Event;
       try {
         event = client.webhooks.constructEvent(
@@ -201,7 +202,7 @@ export function createBilling(
           r.payment !== "PAID",
         "Payment unavailable",
       );
-      const client = stripe(),
+      const client = await stripe(),
         back = origin + "/dashboard/requests/" + r.id;
       // Stable across retries of the same Stripe idempotency key, distinct after expiry.
       const cancelRef = createHmac("sha256", env("BETTER_AUTH_SECRET"))

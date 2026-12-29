@@ -39,6 +39,11 @@ async function catalog(all = false) {
         .sort({ name: 1 })
         .toArray()
     ).map(entry);
+  const [categories, areas, centers] = await Promise.all([
+    read("categories"),
+    read("areas"),
+    read("centers"),
+  ]);
   return {
     maxFee,
     googleEnabled: Boolean(
@@ -48,9 +53,9 @@ async function catalog(all = false) {
       /^(?:rk|sk)_test_/.test(process.env.STRIPE_SECRET_KEY ?? "") &&
       process.env.STRIPE_WEBHOOK_SECRET,
     ),
-    categories: await read("categories"),
-    areas: await read("areas"),
-    centers: await read("centers"),
+    categories,
+    areas,
+    centers,
   };
 }
 app.get("/api/catalog", async (_, res) => res.json(await catalog()));

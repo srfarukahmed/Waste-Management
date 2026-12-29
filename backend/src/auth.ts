@@ -1,11 +1,4 @@
-import { betterAuth } from "better-auth";
-import { mongodbAdapter } from "@better-auth/mongo-adapter";
-import { jwt } from "better-auth/plugins";
-import { toNodeHandler } from "better-auth/node";
-import { createLocalJWKSet, jwtVerify } from "jose";
-import { ObjectId } from "mongodb";
-import { z } from "zod";
-import express, { type RequestHandler } from "express";
+// Start the database connection while Node loads the auth dependencies.
 import {
   db,
   origin,
@@ -18,6 +11,14 @@ import {
   id,
   errors,
 } from "./db.js";
+import { betterAuth } from "better-auth";
+import { mongodbAdapter } from "@better-auth/mongo-adapter";
+import { jwt } from "better-auth/plugins/jwt";
+import { toNodeHandler } from "better-auth/node";
+import { createLocalJWKSet, jwtVerify } from "jose";
+import { ObjectId } from "mongodb";
+import { z } from "zod";
+import express, { type RequestHandler } from "express";
 export const auth = betterAuth({
   baseURL: origin,
   secret: env("BETTER_AUTH_SECRET"),

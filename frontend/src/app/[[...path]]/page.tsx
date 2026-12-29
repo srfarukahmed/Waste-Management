@@ -8,53 +8,86 @@ import { Chat } from "../../components/Common";
 import { cachedCatalog, refreshCatalog } from "../../catalog";
 import { useLiveData } from "../../sync";
 import Loading from "../loading";
+
+// Display only. Never give this placeholder to live sync or a private route.
+const emptyPublic: Data = {
+  categories: [],
+  areas: [],
+  operators: [],
+  centers: [],
+  requests: [],
+  alerts: [],
+  stats: {},
+  charts: {},
+};
+const busy = "Too many requests. Please wait before trying again.";
+
 export default function Page() {
-  const path = usePathname(),
-    [data, set] = useState<Data>(),
+  const path = usePathname();
+  return <Route key={path} path={path} />;
+}
+
+function Route({ path }: { path: string }) {
+  const [data, set] = useState<Data>(),
     [user, login] = useState<Person>(),
     [paymentWarning, warn] = useState(""),
+    [catalogError, reportCatalog] = useState(""),
+    [checked, markChecked] = useState(false),
     [err, fail] = useState("");
   const locked = /^\/(admin|operator|dashboard)(\/|$)/.test(path);
+  const auth = ["/login", "/register", "/welcome"].includes(path);
+  const browsing = !locked && !auth;
   const awaitingApi = process.env.NEXT_PUBLIC_AWAITING_API === "true";
-  const notice = useLiveData(locked, data, user, set, login);
+  const notice = useLiveData(locked, auth ? undefined : data, user, set, login);
+
+  // Browsing must not wait for the session or a sleeping API.
+  useEffect(() => {
+    if (awaitingApi || locked || path === "/welcome") return;
+    const cached = browsing ? cachedCatalog() : undefined;
+    if (cached) set(cached.data);
+    if (cached?.fresh) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    refreshCatalog(signal).then(
+      (catalog) => {
+        if (!signal.aborted) set(catalog);
+      },
+      (error) => {
+        if (signal.aborted || cached) return;
+        reportCatalog(
+          error?.status === 429
+            ? busy
+            : "We couldn't load the collection guide.",
+        );
+      },
+    );
+    return () => controller.abort();
+  }, [path, locked, browsing, awaitingApi]);
+
   useEffect(() => {
     if (awaitingApi) return;
     let active = true;
     const controller = new AbortController();
-    const busy = "Too many requests. Please wait before trying again.";
     (async () => {
       try {
         if (location.search.includes("pickup=1"))
           sessionStorage.setItem("pickup", "1");
-        const cached =
-          !locked && !["/login", "/welcome", "/register"].includes(path)
-            ? cachedCatalog()
-            : undefined;
-        if (cached) set(cached.data);
-        const catalog = locked
-          ? null
-          : cached?.fresh
-            ? cached.data
-            : refreshCatalog(controller.signal).catch((error) =>
-                Error(
-                  error?.status === 429
-                    ? busy
-                    : "Catalogue unavailable. Please try again.",
-                ),
-              );
         const sessionResponse = await loadInitialData(
           "/auth/get-session",
           controller.signal,
         );
-        if (sessionResponse.status === 429 && (locked || path === "/welcome"))
-          throw Error(busy);
-        const session = sessionResponse.ok ? await sessionResponse.json() : null;
+        if (sessionResponse.status === 429) throw Error(busy);
+        if (sessionResponse.status >= 500)
+          throw Error("We couldn't check your session. Please try again.");
+        const session = sessionResponse.ok
+          ? await sessionResponse.json()
+          : null;
         if (!active) return;
         if (session?.user) {
           const me: Person = await api("/me");
           if (!active) return;
           login(me);
-          if (["/login", "/register", "/welcome"].includes(path)) {
+          if (auth) {
             const pickup = sessionStorage.getItem("pickup");
             sessionStorage.removeItem("pickup");
             return location.replace(
@@ -67,6 +100,10 @@ export default function Page() {
             return location.replace("/403");
         } else if (locked || path === "/welcome")
           return location.replace("/login");
+        if (!locked) {
+          if (auth) markChecked(true);
+          return;
+        }
         const result = new URLSearchParams(location.search).get("result");
         if (result && /^\/dashboard\/requests\/[a-f0-9]{24}$/.test(path))
           await api(path.slice(10) + "/pay", {
@@ -78,14 +115,8 @@ export default function Page() {
               "Checkout could not be verified. Check the payment status before retrying.",
             ),
           );
-        const response: Data | Error = locked
-          ? await api("/dashboard")
-          : await catalog;
+        const response: Data = await api("/dashboard");
         if (!active) return;
-        if (response instanceof Error) {
-          if (cached) return;
-          throw response;
-        }
         if (
           response.requests?.some(
             (x) => path.endsWith("/" + x.id) && x.payment === "PAID",
@@ -94,16 +125,16 @@ export default function Page() {
           warn("");
         set(response);
       } catch (e) {
-        if (active) fail(String(e));
+        if (active && !browsing) fail(String(e));
       }
     })();
     return () => {
       active = false;
       controller.abort();
     };
-  }, [path, locked, awaitingApi]);
+  }, [path, locked, auth, browsing, awaitingApi]);
   if (awaitingApi) {
-    if (locked || ["/login", "/register", "/welcome"].includes(path))
+    if (!browsing)
       return (
         <main className="narrow">
           <h2>Online booking opens soon</h2>
@@ -124,27 +155,15 @@ export default function Page() {
         >
           Preview · Online booking and account access are coming soon.
         </p>
-        <Public
-          path={path}
-          data={{
-            categories: [],
-            areas: [],
-            operators: [],
-            centers: [],
-            requests: [],
-            alerts: [],
-            stats: {},
-            charts: {},
-          }}
-        />
+        <Public path={path} data={emptyPublic} />
       </>
     );
   }
-  if (err)
+  if (err || (auth && catalogError))
     return (
       <main>
         <h2>Unable to load</h2>
-        <p role="alert">{err}</p>
+        <p role="alert">{err || catalogError}</p>
         <button onClick={() => location.reload()}>Retry</button>
         <button
           onClick={async () => {
@@ -156,16 +175,23 @@ export default function Page() {
         </button>
       </main>
     );
-  if (!data) return <Loading />;
+  if (locked && (!data || !user)) return <Loading />;
+  if (auth && (!checked || !data)) return <Loading />;
   return (
     <>
-      {locked && user ? (
+      {locked && user && data ? (
         <Dashboard path={path} data={data} user={user} />
       ) : (
-        <Public path={path} data={data} user={user} />
+        <Public
+          path={path}
+          data={data ?? emptyPublic}
+          user={user}
+          loading={!data && !catalogError}
+          catalogError={catalogError}
+        />
       )}
       {paymentWarning &&
-        !data.requests?.some(
+        !data?.requests?.some(
           (r) => path.endsWith("/" + r.id) && r.payment === "PAID",
         ) && (
           <p role="alert" className="panel fixed bottom-4 left-4">

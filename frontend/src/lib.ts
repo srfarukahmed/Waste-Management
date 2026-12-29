@@ -118,7 +118,8 @@ export async function loadInitialData(
   for (let attempt = 0; ; attempt++) {
     signal.throwIfAborted();
     const res = await fetch("/api" + path, { cache: "no-store", signal });
-    if (res.status !== 429 || attempt >= waits.length) return res;
+    if (![429, 502, 503, 504].includes(res.status) || attempt >= waits.length)
+      return res;
 
     const hint = res.headers.get("Retry-After")?.trim();
     let delay = waits[attempt];
